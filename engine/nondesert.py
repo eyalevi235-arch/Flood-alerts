@@ -18,6 +18,11 @@ SIG_THR = float(SIG['thr'])
 DRY_MM = 3.0
 WET = 0.1
 BY_ID = {}
+# Display-only downstream propagation (fix A, approved by Eyal 30.11.2026 19:26 IL). Kill switch: ND_DS_PROPAGATE=0.
+# Only the published map probability (segment_risk_nondesert.json `p`) is propagated; `p_orig` keeps the model value.
+# Alerts/push (BY_ID / nd.lookup), basin scores, threshold, calibration and `strong` are NOT changed.
+DS_PROPAGATE = os.environ.get('ND_DS_PROPAGATE', '1') != '0'
+DS_K = 0.3
 
 
 def _load():
@@ -212,8 +217,37 @@ def score_all(g, now):
         recs.append(rec)
         by[rec['id']] = rec
     BY_ID = by
+    topo = {int(s['id']): (int(s['ds']) if s.get('ds') is not None else -1, float(s.get('area_km2') or 0)) for s in segments}
     n_alert = sum(1 for b in basins.values() if b['alert'])
-    return dict(basins=basins, segments=recs, n_basins=len(basins), n_segs=len(recs), n_alert=n_alert)
+    return dict(basins=basins, segments=recs, n_basins=len(basins), n_segs=len(recs), n_alert=n_alert, topo=topo)
+
+
+def propagate_downstream(p, topo, k=DS_K):
+    """p: {id: prob or None}; topo: {id: (ds, area_km2)}. Walk the network upstream->downstream and set
+    p[ds] = max(p[ds], p[up] * min(1, A_up/A_ds) ** k). Gaps (None) neither receive nor pass a value. Returns a new dict."""
+    q = dict(p)
+    n_up = {i: 0 for i in topo}
+    for i, (ds, _) in topo.items():
+        if ds in n_up:
+            n_up[ds] += 1
+    stack = [i for i, n in n_up.items() if n == 0]
+    seen = 0
+    while stack:
+        i = stack.pop(); seen += 1
+        ds, a_up = topo[i]
+        if ds not in topo:
+            continue
+        if q.get(i) is not None and q.get(ds) is not None:
+            a_ds = topo[ds][1]
+            cand = q[i] * min(1.0, a_up / max(a_ds, 1e-6)) ** k
+            if cand > q[ds]:
+                q[ds] = cand
+        n_up[ds] -= 1
+        if n_up[ds] == 0:
+            stack.append(ds)
+    if seen != len(topo):
+        raise RuntimeError(f'nondesert network is not a DAG ({seen}/{len(topo)})')
+    return {i: (None if v is None else round(min(1.0, v), 3)) for i, v in q.items()}
 
 
 def write_outputs(info, issued, now):
@@ -237,9 +271,23 @@ def write_outputs(info, issued, now):
     segs = [_gap] * ((max(s['id'] for s in _segs) + 1) if _segs else 0)
     for s in _segs:
         segs[s['id']] = s
+    p_model = [s['prob'] for s in segs]
+    p_map = p_model
+    ds_info = None
+    if DS_PROPAGATE and info.get('topo'):
+        try:
+            topo = {i: v for i, v in info['topo'].items() if i < len(segs)}
+            q = propagate_downstream({i: p_model[i] for i in topo}, topo)
+            p_map = [q.get(i, p_model[i]) for i in range(len(segs))]
+            n_raised = sum(1 for a, b in zip(p_model, p_map) if a is not None and b is not None and b - a > 0.005)
+            ds_info = dict(k=DS_K, n_raised=n_raised)
+            print(f'nondesert downstream propagation: {n_raised} segments raised (display only)')
+        except Exception as e:
+            print('nondesert downstream propagation failed, publishing model p:', type(e).__name__, e)
+            p_map = p_model
     compact = dict(
         v=1, region='north_center', issued=issued,
-        p=[s['prob'] for s in segs],
+        p=p_map,
         rain=[s['rain'] for s in segs],
         lead=[s['lead'] if s['lead'] is not None else None for s in segs],
         em=[int(round((s['eta'] - now).total_seconds() / 60)) if s['eta'] is not None else -1 for s in segs],
@@ -247,6 +295,9 @@ def write_outputs(info, issued, now):
         tp=[int(round(s['tt_p10_s'] / 60)) if s['tt_p10_s'] is not None else None for s in segs],
         tm=[int(round(s['tt_med_s'] / 60)) if s['tt_med_s'] is not None else None for s in segs],
     )
+    if ds_info is not None:
+        compact['p_orig'] = p_model
+        compact['ds_propagate'] = ds_info
     return geo, compact
 
 
