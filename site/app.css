@@ -140,6 +140,12 @@ body.hid-legal .ui-chip-legend{right:40px}
  .leaflet-popup-content h2,.leaflet-popup-content h3,.leaflet-popup-content h4,.leaflet-popup-content b{font-size:12.5px}
  .leaflet-popup-content p{margin:4px 0}
 }
+/* flow_marker.js: CSS-only wave along flowing segments (no per-frame JS) */
+@keyframes flood-flow-wave{to{stroke-dashoffset:-40px}}
+.leaflet-pane .flood-flow-wave,.leaflet-pane .flood-flow-wave-static{stroke-dasharray:16 24;stroke-linecap:butt;pointer-events:none}
+.leaflet-pane .flood-flow-wave{animation:flood-flow-wave 1.2s linear infinite}
+body.flood-flow-paused .leaflet-pane .flood-flow-wave{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.leaflet-pane .flood-flow-wave{animation:none}}
 /* flow_marker.js: static arrow for prefers-reduced-motion */
 .flow-arrow span{display:block;width:18px;height:18px;line-height:18px;text-align:center;font-size:15px;color:#ff3b30;text-shadow:0 0 2px #fff,0 0 2px #fff}
 .editor-row{display:flex;align-items:center;width:100%;min-height:44px;margin:0;padding:8px 2px;border:0;background:none;color:#123;font:inherit;font-size:16px;font-weight:700;text-align:right;cursor:pointer;border-radius:8px}
