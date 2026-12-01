@@ -62,6 +62,12 @@ function basinIsLive(feature, northSids) {
   var sid = p.sid == null ? '' : String(p.sid);
   return !!(northSids && northSids[sid]);
 }
+// JSON null must not become 0: Number(null) === 0.
+function parseRisk(v) {
+  if (v == null || v === '') return null;
+  var n = Number(v);
+  return isFinite(n) ? n : null;
+}
 function liveBasin(features, lat, lon, northSids) {
   var hits = [];
   var list = features || [];
@@ -73,7 +79,7 @@ function liveBasin(features, lat, lon, northSids) {
     var aa = Number((a.properties || {}).area_dem), bb = Number((b.properties || {}).area_dem);
     return (isFinite(aa) ? aa : 1e12) - (isFinite(bb) ? bb : 1e12);
   });
-  for (var j = 0; j < hits.length; j++) if (isFinite(Number((hits[j].properties || {}).risk))) return hits[j];
+  for (var j = 0; j < hits.length; j++) if (parseRisk((hits[j].properties || {}).risk) != null) return hits[j];
   return hits[0];
 }
 function _hav(lat1, lon1, lat2, lon2) {

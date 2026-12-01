@@ -129,5 +129,21 @@ var hasAy = tapBetween.choices.some(function (c) { return (c.stream || c.name).i
 var hasSh = tapBetween.choices.some(function (c) { return (c.stream || c.name).indexOf('שפירים') !== -1; });
 assert(hasAy && hasSh, 'between-tap lists Ayalon and Shapirim');
 
+assert(ctx.parseRisk(null) === null && ctx.parseRisk(undefined) === null && ctx.parseRisk('') === null, 'parseRisk treats null/empty as missing, not 0');
+assert(ctx.parseRisk(0) === 0 && ctx.parseRisk('0') === 0, 'parseRisk keeps a real zero');
+assert(Math.abs(ctx.parseRisk(0.94) - 0.94) < 1e-9, 'parseRisk keeps a finite probability');
+assert(ctx.TAP_STREAM_REACH_M === 300, 'popup stream reach stays 300 m');
+assert(html.indexOf('הצמדה לערוץ הקרוב עד 80') === -1, 'old 80 m snap hint removed');
+assert(html.indexOf('לחיצה עד 300 מ׳ מערוץ מסומן') !== -1, 'snap hint describes the 300 m stream popup reach');
+
+// South of Ben Gurion fence: no stream within 300 m, unbounded nearest is Ayalon ~654 m.
+var bg = ctx.nearestMarkedChoice(ndStreamLines, 32.005, 34.870, {});
+assert(bg && ((bg.stream || '').indexOf('איילון') !== -1 || (bg.name || '').indexOf('איילון') !== -1), 'unbounded nearest stream at Ben Gurion is Ayalon (got ' + (bg && bg.name) + ')');
+assert(bg.distM > 300 && Math.abs(bg.distM - 654) < 20, 'Ben Gurion nearest Ayalon is about 654 m (got ' + bg.distM + ')');
+assert(bg.seg === 3295, 'Ben Gurion snaps to the closest Ayalon segment (got ' + bg.seg + ')');
+var onlyAy = ndStreamLines.filter(function (l) { return (l.nameHe || l.name || '').indexOf('איילון') !== -1; });
+var ayNear = ctx.closestStreams(onlyAy, 32.005, 34.870, 1)[0];
+assert(ayNear && Math.abs(bg.lat - ayNear.lat) < 1e-5 && Math.abs(bg.lon - ayNear.lon) < 1e-5, 'go-to-stream point is the closest point on Ayalon, not a far segment');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('all checks passed');
