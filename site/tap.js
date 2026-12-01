@@ -113,37 +113,80 @@ function loadTapData() {
   });
   return tapCache;
 }
-// No name_he/name: "ערוץ ללא שם" plus the basin's main stream when known. Perennial/ephemeral stays out of the name.
-function unnamedLabel(line, nahal) {
-  var b = String(line.mainNahal || nahal[line.basin] || '').trim();
-  return b ? 'ערוץ ללא שם · אגן ' + placeName(b) : 'ערוץ ללא שם';
-}
+// Stream title on every tap: "נחל X (יובל של Y)" or just the name.
+// Y comes from flows_into when it is a named stream (not the sea / Dead Sea / Kinneret),
+// otherwise from walking the downstream chain (coords are upstream -> downstream) to the
+// first segment with a different name. Data files are not changed. Unnamed segments use
+// "ערוץ ללא שם", plus a parent when one is found. Perennial/ephemeral stays out of the name.
 function bareStream(value) {
-  return String(value || '').replace(/^נחל\s+/, '').trim();
+  return String(value || '').replace(/^נחל\s+/, '').replace(/^נהר\s+/, '').trim();
 }
 function placeName(value) {
   var s = String(value || '').replace(/[\u0000-\u001f<>]/g, '').trim();
   if (!s) return '';
-  if (s.indexOf('נחל ') === 0) return s;
+  if (s.indexOf('נחל ') === 0 || s.indexOf('נהר ') === 0) return s;
   var body = s.replace(/^ה/, '');
   if (/^(ים|מפרץ)(\s|$)/.test(s) || /^(ים|מפרץ)(\s|$)/.test(body)) return s;
   return 'נחל ' + s;
 }
-// Named segment: "נחל X" or "נחל X, יובל של נחל Y", plus "נשפך אל: Z" when it adds a place.
-function segmentTitle(line) {
-  var he = String(line.nameHe || '').trim();
-  var name = he || String(line.name || '').trim();
-  if (!name) return null;
-  var main = String(line.mainNahal || '').trim();
-  var flows = String(line.flowsInto || '').trim();
-  var title = (main && bareStream(name) !== bareStream(main))
-    ? placeName(name) + ', יובל של ' + placeName(main)
-    : placeName(name);
-  var flowsLine = '';
-  if (flows && bareStream(flows) !== bareStream(name) && (!main || bareStream(flows) !== bareStream(main))) {
-    flowsLine = 'נשפך אל: ' + placeName(flows);
+function isTerminalWater(value) {
+  var t = bareStream(value);
+  if (!t) return true;
+  return /^(ה)?ים(\s|$)/.test(t) || /ים המלח|ים סוף|ים התיכון/.test(t) || /^מפרץ/.test(t) || /^(ה)?כנרת$/.test(t);
+}
+function parentLabel(value) {
+  var s = bareStream(value).replace(/[\u0000-\u001f<>]/g, '');
+  if (!s) return '';
+  if (/^ה/.test(s) || /^(ים|מפרץ)/.test(s)) return s;
+  return 'ה' + s;
+}
+function coordKey(c) { return c[0].toFixed(4) + ',' + c[1].toFixed(4); }
+function downIndex(data, region) {
+  if (!data) return {};
+  var k = region === 'north' ? '_downN' : '_downD';
+  if (data[k]) return data[k];
+  var lines = region === 'north' ? (data.northLines || []) : (data.lines || []);
+  var byStart = {};
+  lines.forEach(function (l) {
+    if (!l.coords || l.coords.length < 2) return;
+    byStart[coordKey(l.coords[0])] = l;
+  });
+  data[k] = byStart;
+  return byStart;
+}
+function lineName(line) {
+  return String((line && (line.nameHe || line.name)) || '').trim();
+}
+function parentStream(line, data) {
+  var my = bareStream(lineName(line));
+  var explicit = String((line && line.flowsInto) || '').trim();
+  if (explicit && !isTerminalWater(explicit) && bareStream(explicit) !== my) return explicit;
+  if (!data || !line || !line.coords || line.coords.length < 2) return '';
+  var idx = downIndex(data, line.region === 'north' ? 'north' : 'desert');
+  var seen = {}, k = line, n = 0;
+  while (k && n++ < 400) {
+    var idk = (k.region || '') + ':' + k.id + (k.ext ? ':x' : '');
+    if (seen[idk]) break;
+    seen[idk] = 1;
+    var nxt = idx[coordKey(k.coords[k.coords.length - 1])];
+    if (!nxt || nxt === k) break;
+    var nm = lineName(nxt);
+    if (nm && !isTerminalWater(nm) && bareStream(nm) !== my) return nm;
+    k = nxt;
   }
-  return {title: title, flowsLine: flowsLine};
+  return '';
+}
+function withParent(name, parent) {
+  if (!parent || bareStream(parent) === bareStream(name)) return name;
+  return name + ' (יובל של ' + parentLabel(parent) + ')';
+}
+function unnamedLabel(line, nahal, data) {
+  return withParent('ערוץ ללא שם', parentStream(line, data));
+}
+function segmentTitle(line, data) {
+  var name = lineName(line);
+  if (!name) return null;
+  return {title: withParent(placeName(name), parentStream(line, data))};
 }
 function distLabel(m) {
   if (m >= 1000) return (m / 1000).toFixed(1) + ' ק"מ';
@@ -194,8 +237,9 @@ function linesForSnap(data) {
   }
   return lines;
 }
-function nameSegmentHits(hits, lines, nahal) {
+function nameSegmentHits(hits, lines, data) {
   var named = [], seen = {};
+  var nahal = (data && data.nahal) || {};
   hits.forEach(function (h) {
     var line = lines[h.index];
     if (!line) return;
@@ -203,11 +247,9 @@ function nameSegmentHits(hits, lines, nahal) {
     if (seen[key]) return;
     seen[key] = 1;
     var area = isFinite(line.area) ? line.area : null;
-    var titled = segmentTitle(line);
-    var label = titled ? titled.title : unnamedLabel(line, nahal || {});
-    var kind = line.region === 'north' ? ('צפון/מרכז · ' + ((line.ext ? line.srcPerennial : line.perennial) ? 'נחל איתן' : 'נחל אכזב')) : '';
-    var flows = titled ? titled.flowsLine : '';
-    named.push({name: label, flowsLine: [kind, flows].filter(Boolean).join(' · '), stream: line.name || '', lat: h.lat, lon: h.lon, distM: h.distM, seg: line.id, area: area, basin: line.basin, region: line.region || 'desert', perennial: !!line.perennial, ext: !!line.ext, extNote: line.extNote || ''});
+    var titled = segmentTitle(line, data);
+    var label = titled ? titled.title : unnamedLabel(line, nahal, data);
+    named.push({name: label, stream: line.nameHe || line.name || '', lat: h.lat, lon: h.lon, distM: h.distM, seg: line.id, area: area, basin: line.basin, region: line.region || 'desert', perennial: !!line.perennial, ext: !!line.ext, extNote: line.extNote || ''});
   });
   return named;
 }
@@ -252,7 +294,7 @@ function hitsWithin(data, lat, lon) {
   var ranked = closestStreams(lines, lat, lon, 4);
   var within = [];
   for (var i = 0; i < ranked.length; i++) if (ranked[i].distM <= tol) within.push(ranked[i]);
-  return {tol: tol, lines: lines, ranked: ranked, choices: nameSegmentHits(within, lines, data.nahal)};
+  return {tol: tol, lines: lines, ranked: ranked, choices: nameSegmentHits(within, lines, data)};
 }
 function smallHit(data, lat, lon, tol) {
   if (!map || map.getZoom() < 11 || !data.smallLines || !data.smallLines.length) return null;
@@ -265,10 +307,10 @@ function smallHit(data, lat, lon, tol) {
   for (var i = 0; i < pool.length; i++) if (pool[i].id === sl.d) { mi = i; break; }
   if (mi < 0) return null;
   if (pool[mi].perennial && !perennialEnabled()) return null;
-  var named = nameSegmentHits([{index: mi, lat: r.lat, lon: r.lon, distM: r.distM}], pool, data.nahal)[0];
+  var named = nameSegmentHits([{index: mi, lat: r.lat, lon: r.lon, distM: r.distM}], pool, data)[0];
   if (!named) return null;
-  named.flowsLine = 'יובל קטן, הסיכון של הערוץ במורד: ' + named.name + (named.flowsLine ? ' · ' + named.flowsLine : '');
-  named.name = 'יובל קטן';
+  var down = named.stream || named.name || '';
+  named.name = withParent('יובל קטן', down);
   named.area = null;
   return named;
 }
@@ -381,18 +423,56 @@ function paintTap(box, tapLat, tapLon, picked, choices, data, lat, lon, tol) {
   fillSegment(box, picked, data, tol);
   if (map._popup) map._popup.update();
 }
+var TAP_ICONS = {
+  now: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 6c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2"/><path d="M2 10c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2"/><path d="M2 14c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2"/></svg>',
+  flood: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.2v4.2l2.6 1.5"/></svg>',
+  prob: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.6 13.2a6 6 0 1 1 8.8 0"/><path d="M9 9.2V5.2"/><circle cx="9" cy="9.2" r="1"/></svg>'
+};
+function shortHours(h) {
+  if (h == null || !isFinite(h)) return '';
+  if (h < 0) return 'עבר';
+  if (h < 1) return 'פחות משעה';
+  var n = Math.round(h);
+  return n <= 1 ? 'בעוד שעה' : ('בעוד ' + n + ' שע׳');
+}
+function iconCell(kind, label, value, extra) {
+  var cell = el('div', 'tap-icon' + (extra ? ' ' + extra : ''));
+  var ic = el('div', 'tap-icon-svg');
+  ic.innerHTML = TAP_ICONS[kind] || '';
+  cell.appendChild(ic);
+  cell.appendChild(el('div', 'tap-icon-k', label));
+  cell.appendChild(el('div', 'tap-icon-v', value));
+  return cell;
+}
+function iconRow(hit, risk) {
+  var row = el('div', 'tap-icons');
+  // No live per-segment flow is loaded by the site (no observed-flow file or field). Never infer one.
+  row.appendChild(iconCell('now', 'עכשיו', 'אין נתון'));
+  var exp = 'אין נתון', pct = '—', pctCls = '';
+  if (risk && isFinite(risk.p)) {
+    var region = hit.region === 'north' ? 'north_center' : 'desert';
+    if (!atAlertThr(risk.p, region)) exp = 'לא צפוי';
+    else {
+      var until = risk.lead != null && isFinite(Number(risk.lead)) ? Number(risk.lead) : (risk.when ? (risk.when.getTime() - Date.now()) / 3600000 : null);
+      exp = (until == null || !isFinite(until)) ? 'צפוי' : shortHours(until);
+    }
+    pct = Math.round(risk.p * 100) + '%';
+    if (risk.p >= 0.7) pctCls = 'hi';
+  }
+  row.appendChild(iconCell('flood', 'שיטפון', exp));
+  row.appendChild(iconCell('prob', 'סיכוי', pct, pctCls));
+  return row;
+}
 function fillSegment(root, hit, data, tol) {
   var risk = segRisk(data, hit.seg, hit.region);
+  root.appendChild(iconRow(hit, risk));
   root.appendChild(el('b', null, hit.name));
-  if (hit.flowsLine) root.appendChild(el('div', null, hit.flowsLine));
   if (hit.ext) root.appendChild(el('div', null, hit.extNote || 'הערכה לפי התחנה במעלה'));
-  root.appendChild(el('div', 'muted', 'נצמד לערוץ, ' + distLabel(hit.distM) + ' מההקשה.'));
   if (hit.region === 'north') {
     root.appendChild(el('div', 'muted', 'מודל צפון/מרכז — פחות מדויק, מבוסס תחנות הידרומטריות'));
-    root.appendChild(el('div', 'muted', 'במודל צפון ומרכז האתראה מתייחסת לעליית ספיקה חריגה בתחנת המדידה, לא לבטיחות חצייה'));
   }
   var areaTxt = hit.area == null ? '—' : (hit.area < 10 ? hit.area.toFixed(1) : String(Math.round(hit.area)));
-  root.appendChild(el('div', null, 'שטח מעלה: ' + areaTxt + ' קמ"ר'));
+  root.appendChild(el('div', null, 'שטח האגן שמנקז לנקודה: ' + areaTxt + ' קמ"ר'));
   if (hit.area != null && hit.area < 10) root.appendChild(el('div', 'muted', 'שטח המעלה קטן, לכן הסיכוי מוגבל.'));
   if (!risk || !isFinite(risk.p)) {
     root.appendChild(el('div', 'muted', 'התחזית השעתית לערוץ הזה עדיין לא נטענה. אין כאן סיכוי או זמן גל.'));
@@ -452,7 +532,7 @@ function paintBasin(box, lat, lon, data, nearest) {
   var feature = liveBasin((data.fc && data.fc.features) || [], lat, lon, data.northSids);
   // coverage.geojson is the mask. A published polygon outside it is not a forecast.
   if (hasCoverage && !region) feature = null;
-  var near = nearest && data._snapLines ? nameSegmentHits([nearest], data._snapLines, data.nahal)[0] : null;
+  var near = nearest && data._snapLines ? nameSegmentHits([nearest], data._snapLines, data)[0] : null;
   var note = mappedChannelNote(near, data.nahal);
   if (!feature && !region) {
     box.appendChild(el('b', null, 'מחוץ לאזור הכיסוי'));
@@ -604,8 +684,8 @@ function hotGroups(data) {
     if (!r || !r.p || line.id < 0 || line.id >= r.p.length) return;
     var p = Number(r.p[line.id]);
     if (!isFinite(p) || p < HOT_THR) return;
-    var titled = segmentTitle(line);
-    var label = titled ? titled.title : unnamedLabel(line, data.nahal || {});
+    var titled = segmentTitle(line, data);
+    var label = titled ? titled.title : unnamedLabel(line, data.nahal || {}, data);
     var key = titled ? 'n:' + label : 'u:' + (line.region || 'desert') + ':' + line.basin + ':' + label;
     var g = groups[key];
     if (!g) { g = groups[key] = {label: label, p: p, s: 90, w: 180, n: -90, e: -180}; out.push(g); }

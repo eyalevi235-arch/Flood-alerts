@@ -71,6 +71,22 @@ fieldset{border:1px solid #ccd;border-radius:8px;margin:8px 0;padding:8px}
 #photo-preview{display:none;width:100%;max-height:180px;border-radius:8px;margin-top:6px;background:#eee}
 #photo-preview.on{display:block}
 .pin{background:#c0392b;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #c0392b}
+/* tap popup: one-row status icons, no wrap at 390px */
+.tap-icons{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;width:100%;margin:0 0 8px;box-sizing:border-box;background:#f3f6f8;border:1px solid #ccd;border-radius:8px;overflow:hidden}
+.tap-icon{flex:1 1 0;min-width:0;text-align:center;padding:5px 3px 4px;color:#123}
+.tap-icon + .tap-icon{border-inline-start:1px solid #ccd}
+.tap-icon-svg{display:block;height:16px;margin:0 0 2px}
+.tap-icon-svg svg{display:block;width:16px;height:16px;margin:0 auto;stroke:#0b4f6c;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tap-icon-k{color:#678;font-size:9px;line-height:1.2}
+.tap-icon-v{font-weight:700;font-size:11px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tap-icon.hi .tap-icon-v{color:#c0392b}
+@media (max-width:480px){
+ .tap-icons{margin:0 0 6px}
+ .tap-icon{padding:4px 2px 3px}
+ .tap-icon-svg,.tap-icon-svg svg{height:15px;width:15px}
+ .tap-icon-k{font-size:8px}
+ .tap-icon-v{font-size:10px}
+}
 .leaflet-popup-content{direction:rtl;text-align:right}
 .leaflet-popup-content .btn.alt{display:block;width:100%;white-space:normal;text-align:right}
 .leaflet-control-attribution{font-size:11px;line-height:1.35;max-width:calc(100vw - 28px);background:#fffe;z-index:800}
