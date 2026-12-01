@@ -237,6 +237,13 @@ function linesForSnap(data) {
   }
   return lines;
 }
+// Popup choice only: a tap this close to a drawn stream opens that stream, not the basin.
+var TAP_STREAM_REACH_M = 300;
+function streamIdentity(line) {
+  var name = ((line && (line.nameHe || line.name)) || '').trim();
+  if (name) return (line.region || 'desert') + '|n|' + name;
+  return (line.region || 'desert') + '|id|' + (line && line.id);
+}
 function nameSegmentHits(hits, lines, data) {
   var named = [], seen = {};
   var nahal = (data && data.nahal) || {};
@@ -252,6 +259,28 @@ function nameSegmentHits(hits, lines, data) {
     named.push({name: label, stream: line.nameHe || line.name || '', lat: h.lat, lon: h.lon, distM: h.distM, seg: line.id, area: area, basin: line.basin, region: line.region || 'desert', perennial: !!line.perennial, ext: !!line.ext, extNote: line.extNote || ''});
   });
   return named;
+}
+// One entry per named stream, at the closest segment and snapped point to the tap.
+function nameNearbyStreams(hits, lines, data) {
+  var named = [], seen = {};
+  var nahal = (data && data.nahal) || {};
+  hits.forEach(function (h) {
+    var line = lines[h.index];
+    if (!line) return;
+    var key = streamIdentity(line);
+    if (seen[key]) return;
+    seen[key] = 1;
+    var area = isFinite(line.area) ? line.area : null;
+    var titled = segmentTitle(line, data);
+    var label = titled ? titled.title : unnamedLabel(line, nahal, data);
+    named.push({name: label, stream: line.nameHe || line.name || '', lat: h.lat, lon: h.lon, distM: h.distM, seg: line.id, area: area, basin: line.basin, region: line.region || 'desert', perennial: !!line.perennial, ext: !!line.ext, extNote: line.extNote || ''});
+  });
+  return named;
+}
+function tapStreamChoices(lines, lat, lon, data, reachM) {
+  var reach = reachM == null ? TAP_STREAM_REACH_M : reachM;
+  var ranked = nearestStreams(lines || [], lat, lon, reach, 400);
+  return {tol: reach, lines: lines, ranked: ranked, choices: nameNearbyStreams(ranked, lines, data || {})};
 }
 function fmtHours(h) {
   if (h == null || !isFinite(h)) return null;
@@ -312,12 +341,7 @@ function openTap(lat, lon) {
   });
 }
 function hitsWithin(data, lat, lon) {
-  var lines = linesForSnap(data);
-  var tol = snapToleranceMeters(lat, map.getZoom());
-  var ranked = closestStreams(lines, lat, lon, 4);
-  var within = [];
-  for (var i = 0; i < ranked.length; i++) if (ranked[i].distM <= tol) within.push(ranked[i]);
-  return {tol: tol, lines: lines, ranked: ranked, choices: nameSegmentHits(within, lines, data)};
+  return tapStreamChoices(linesForSnap(data), lat, lon, data, TAP_STREAM_REACH_M);
 }
 function smallHit(data, lat, lon, tol) {
   if (!map || map.getZoom() < 11 || !data.smallLines || !data.smallLines.length) return null;
@@ -364,7 +388,9 @@ function resolveTap(box, tapLat, tapLon, lat, lon, data, fresh) {
     if (snapGfx.marker) snapGfx.marker.setLatLng([lat, lon]);
     if (snapGfx.line) snapGfx.line.setStyle({opacity: 0});
   }
-  var small = smallHit(data, lat, lon, hit.tol);
+  var smallTol = (typeof map !== 'undefined' && map && typeof map.getZoom === 'function')
+    ? snapToleranceMeters(lat, map.getZoom()) : SNAP_MOUSE.m;
+  var small = smallHit(data, lat, lon, smallTol);
   if (small) {
     if (fresh && snapGfx && snapGfx.marker) snapGfx.marker.setLatLng([small.lat, small.lon]);
     paintTap(box, tapLat, tapLon, small, [small], data, small.lat, small.lon, hit.tol);
@@ -435,10 +461,17 @@ function paintTap(box, tapLat, tapLon, picked, choices, data, lat, lon, tol) {
       var area = c.area == null ? '' : ' · ' + (c.area < 10 ? c.area.toFixed(1) : Math.round(c.area)) + ' קמ"ר';
       var b = el('button', 'btn alt', c.name + area + ' · ' + distLabel(c.distM));
       b.type = 'button';
-      b.addEventListener('click', function () {
+      b.addEventListener('click', function (ev) {
+        if (ev) {
+          ev.__vp = 1;
+          if (ev.stopPropagation) ev.stopPropagation();
+          if (ev.preventDefault) ev.preventDefault();
+        }
+        suppressTapClick = true;
         if (snapGfx && snapGfx.marker) snapGfx.marker.setLatLng([c.lat, c.lon]);
         if (snapGfx && snapGfx.line) snapGfx.line.setLatLngs([[tapLat, tapLon], [c.lat, c.lon]]);
         paintTap(box, tapLat, tapLon, c, choices, data, c.lat, c.lon, tol);
+        setTimeout(function () { suppressTapClick = false; }, 0);
       });
       box.appendChild(b);
     });
