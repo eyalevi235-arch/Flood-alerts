@@ -482,7 +482,6 @@ function paintTap(box, tapLat, tapLon, picked, choices, data, lat, lon, tol) {
   if (map._popup) map._popup.update();
 }
 var TAP_ICONS = {
-  now: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 6c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2"/><path d="M2 10c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2"/><path d="M2 14c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2"/></svg>',
   flood: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.2v4.2l2.6 1.5"/></svg>',
   prob: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.6 13.2a6 6 0 1 1 8.8 0"/><path d="M9 9.2V5.2"/><circle cx="9" cy="9.2" r="1"/></svg>'
 };
@@ -504,8 +503,6 @@ function iconCell(kind, label, value, extra) {
 }
 function iconRow(hit, risk) {
   var row = el('div', 'tap-icons');
-  // No live per-segment flow is loaded by the site (no observed-flow file or field). Never infer one.
-  row.appendChild(iconCell('now', 'עכשיו', 'אין נתון'));
   var exp = 'אין נתון', pct = '—', pctCls = '';
   if (risk && isFinite(risk.p)) {
     var region = hit.region === 'north' ? 'north_center' : 'desert';

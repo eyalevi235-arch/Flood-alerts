@@ -145,5 +145,12 @@ var onlyAy = ndStreamLines.filter(function (l) { return (l.nameHe || l.name || '
 var ayNear = ctx.closestStreams(onlyAy, 32.005, 34.870, 1)[0];
 assert(ayNear && Math.abs(bg.lat - ayNear.lat) < 1e-5 && Math.abs(bg.lon - ayNear.lon) < 1e-5, 'go-to-stream point is the closest point on Ayalon, not a far segment');
 
+assert(!ctx.TAP_ICONS.now, 'now-icon SVG is removed from TAP_ICONS');
+var tapSrc = fs.readFileSync(path.join(root, 'site/tap.js'), 'utf8');
+assert(tapSrc.indexOf("iconCell('now'") === -1 && tapSrc.indexOf("'עכשיו'") === -1, 'now/flowing-now icon cell is gone from iconRow');
+assert(/row\.appendChild\(iconCell\('flood'/.test(tapSrc) && /row\.appendChild\(iconCell\('prob'/.test(tapSrc), 'flood and probability icon cells remain');
+assert((tapSrc.match(/row\.appendChild\(iconCell\(/g) || []).length === 2, 'iconRow appends exactly two cells');
+assert(Number((sw.match(/const C='flood-v(\d+)'/)||[])[1]) >= 51, 'service worker cache is at least flood-v51');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('all checks passed');
