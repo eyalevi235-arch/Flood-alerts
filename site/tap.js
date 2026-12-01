@@ -406,7 +406,9 @@ function segRisk(data, seg, region) {
   var em = r.em ? r.em[seg] : -1;
   var when = null;
   if (em != null && em !== -1 && r.t0) when = new Date((r.t0 + em * 60) * 1000);
-  return {p: Number(r.p[seg]), lead: r.lead ? r.lead[seg] : null, tp: r.tp ? r.tp[seg] : null, tm: r.tm ? r.tm[seg] : null, when: when, strong: r.strong ? r.strong[seg] : 0};
+  var pr = parseRisk(r.p[seg]);
+  if (pr == null) return null;
+  return {p: pr, lead: r.lead ? r.lead[seg] : null, tp: r.tp ? r.tp[seg] : null, tm: r.tm ? r.tm[seg] : null, when: when, strong: r.strong ? r.strong[seg] : 0};
 }
 var DUR_DISCLAIMER = 'הערכת משך זרימה בלבד; שגיאה טיפוסית כ-9 שעות בנחלי המדבר וכ-20 שעות בצפון ובמרכז.';
 function segDuration(data, seg, region) {
@@ -571,6 +573,40 @@ function fillSegment(root, hit, data, tol) {
   });
   root.appendChild(btn);
 }
+function nearestMarkedChoice(lines, lat, lon, data) {
+  if (!lines || !lines.length) return null;
+  var ranked = closestStreams(lines, lat, lon, 1);
+  if (!ranked.length) return null;
+  return nameSegmentHits(ranked, lines, data)[0] || null;
+}
+function goToNearestStream(box, tapLat, tapLon, near, data) {
+  if (!near) return;
+  suppressTapClick = true;
+  if (snapGfx && snapGfx.marker) snapGfx.marker.setLatLng([near.lat, near.lon]);
+  if (snapGfx && snapGfx.line) {
+    snapGfx.line.setStyle({opacity: 1});
+    snapGfx.line.setLatLngs([[tapLat, tapLon], [near.lat, near.lon]]);
+  }
+  paintTap(box, tapLat, tapLon, near, [near], data, near.lat, near.lon, TAP_STREAM_REACH_M);
+  setTimeout(function () { suppressTapClick = false; }, 0);
+}
+function appendNearestStreamRow(box, tapLat, tapLon, near, data) {
+  if (!near) return;
+  var risk = segRisk(data, near.seg, near.region);
+  var pct = (risk && isFinite(risk.p)) ? (Math.round(risk.p * 100) + '%') : '—';
+  box.appendChild(el('div', 'muted', 'הערוץ המסומן הקרוב: ' + near.name + ', במרחק ' + distLabel(near.distM) + ', סיכוי ' + pct + '.'));
+  var go = el('button', 'btn alt', 'עבור לנחל');
+  go.type = 'button';
+  go.addEventListener('click', function (ev) {
+    if (ev) {
+      ev.__vp = 1;
+      if (ev.stopPropagation) ev.stopPropagation();
+      if (ev.preventDefault) ev.preventDefault();
+    }
+    goToNearestStream(box, tapLat, tapLon, near, data);
+  });
+  box.appendChild(go);
+}
 function mappedChannelNote(near, nahal) {
   if (!near) return '';
   var name = '';
@@ -588,25 +624,24 @@ function paintBasin(box, lat, lon, data, nearest) {
   var feature = liveBasin((data.fc && data.fc.features) || [], lat, lon, data.northSids);
   // coverage.geojson is the mask. A published polygon outside it is not a forecast.
   if (hasCoverage && !region) feature = null;
-  var near = nearest && data._snapLines ? nameSegmentHits([nearest], data._snapLines, data)[0] : null;
-  var note = mappedChannelNote(near, data.nahal);
+  // Unbounded nearest marked stream among loaded/visible segments (not limited to 300 m).
+  var near = nearestMarkedChoice(data._snapLines || [], lat, lon, data);
   if (!feature && !region) {
     box.appendChild(el('b', null, 'מחוץ לאזור הכיסוי'));
-    if (note) box.appendChild(el('div', 'muted coverage-note', note));
+    appendNearestStreamRow(box, lat, lon, near, data);
   } else if (!feature) {
     // Inside the mask, but the published basins have no polygon here (for example Bezeq, which is only in the withheld geometry).
     box.appendChild(el('b', null, 'בתוך אזור הכיסוי'));
     box.appendChild(el('p', 'muted', 'אין אגן במודל שמפורסם כרגע לנקודה הזו, אז אין סיכוי ואין זמן הגעה.'));
-    if (note) box.appendChild(el('div', 'muted coverage-note', note));
+    appendNearestStreamRow(box, lat, lon, near, data);
   } else {
     var p = feature.properties || {};
-    var prob = Number(p.risk);
-    if (!isFinite(prob)) prob = null;
+    var prob = parseRisk(p.risk);
     box.appendChild(el('b', null, txt(p.name_he || p.main_nahal, 'אגן')));
     box.appendChild(el('div', 'muted', 'הנקודה אינה על ערוץ מסומן — מוצג לפי האגן'));
     box.appendChild(el('div', null, 'סיכוי לשיטפון באגן: ' + (prob == null ? '—' : Math.round(prob * 100) + '%') + (prob == null ? '' : ' · ' + riskClass(prob))));
     if (atAlertThr(prob, data.northSids && data.northSids[String(p.sid)] ? 'north_center' : 'desert')) appendDuration(box, basinDuration(data, p));
-    if (near) box.appendChild(el('div', 'muted', 'הערוץ המסומן הקרוב: ' + near.name + ', במרחק ' + distLabel(near.distM) + '.'));
+    appendNearestStreamRow(box, lat, lon, near, data);
     var saved = loadMyPoints().some(function (x) { return x.seg == null && x.sid === String(p.sid) && Math.abs(x.lat - lat) < 0.002 && Math.abs(x.lon - lon) < 0.002; });
     var btn = el('button', 'btn', saved ? 'הנקודה הזו כבר שמורה' : 'שמור כנקודה שלי');
     btn.type = 'button';
@@ -667,14 +702,13 @@ async function appendMyPointAlerts(host) {
       return;
     }
     var onChannel = isFinite(parseInt(p.seg, 10));
-    var risk = onChannel ? (segRisk(data, p.seg, p.region) || {p: 0, tm: null}) : null;
+    var risk = onChannel ? segRisk(data, p.seg, p.region) : null;
     var prop = onChannel ? null : (bySid[String(p.sid)] || {});
-    var prob = onChannel ? (isFinite(risk.p) ? risk.p : 0) : Number(prop.risk);
-    if (!isFinite(prob)) prob = 0;
-    var card = el('div', 'card al' + (prob >= 0.5 ? ' hi' : prob >= 0.3 ? ' mid' : ''));
-    card.appendChild(el('h3', null, txt(p.name, 'הנקודה שלי') + (prob >= (PREFS && PREFS.threshold || 0.3) ? ' · סיכוי מעל הסף' : '')));
+    var prob = onChannel ? (risk && isFinite(risk.p) ? risk.p : null) : parseRisk(prop && prop.risk);
+    var card = el('div', 'card al' + (prob != null && prob >= 0.5 ? ' hi' : prob != null && prob >= 0.3 ? ' mid' : ''));
+    card.appendChild(el('h3', null, txt(p.name, 'הנקודה שלי') + (prob != null && prob >= (PREFS && PREFS.threshold || 0.3) ? ' · סיכוי מעל הסף' : '')));
     card.appendChild(el('div', 'muted', onChannel ? (p.region === 'north_center' ? 'מודל צפון/מרכז — פחות מדויק, מבוסס תחנות הידרומטריות' : 'נקודה על ערוץ. ההגעה היא הערכה לקצה המקטע.') : 'נקודה שאינה על ערוץ מסומן. ההערכה היא לפי האגן.'));
-    card.appendChild(el('div', null, (onChannel ? 'סיכוי בנקודה: ' : 'סיכוי באגן: ') + Math.round(prob * 100) + '% · ' + riskClass(prob)));
+    card.appendChild(el('div', null, (onChannel ? 'סיכוי בנקודה: ' : 'סיכוי באגן: ') + (prob == null ? '—' : Math.round(prob * 100) + '% · ' + riskClass(prob))));
     if (onChannel && risk.tm != null) card.appendChild(el('div', 'muted', 'זמן זרימה משוער עד לקצה המקטע: ' + fmtHours(risk.tm / 60) + '.'));
     host.appendChild(card);
   });
