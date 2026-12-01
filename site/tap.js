@@ -276,12 +276,35 @@ function ilClock(date) {
     return new Intl.DateTimeFormat('he-IL', {timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}).format(date);
   } catch (e) { return ''; }
 }
+function attrPadBottom() {
+  var mapEl = document.getElementById('map');
+  var node = document.querySelector('#map .ui-attr-wrap, #map .leaflet-control-attribution');
+  if (!mapEl || !node || node.offsetParent === null) return 120;
+  var mapR = mapEl.getBoundingClientRect();
+  var attrR = node.getBoundingClientRect();
+  // Leaflet pads from the map edge; keep a gap above the credits bar.
+  var fromBottom = Math.ceil(mapR.bottom - attrR.top) + 10;
+  return Math.max(120, fromBottom);
+}
+function tapPopupOptions(popW) {
+  var padTop = 200, padBottom = attrPadBottom();
+  var mapEl = document.getElementById('map');
+  var mapH = (mapEl && mapEl.clientHeight) || (window.innerHeight || 600);
+  var maxH = Math.max(140, mapH - padTop - padBottom - 80);
+  return {
+    maxWidth: popW,
+    maxHeight: maxH,
+    autoPan: true,
+    autoPanPaddingTopLeft: L.point(12, padTop),
+    autoPanPaddingBottomRight: L.point(12, padBottom)
+  };
+}
 function openTap(lat, lon) {
   if (!map || !isFinite(lat) || !isFinite(lon)) return;
   var box = el('div');
   box.appendChild(el('div', null, 'בודקים את הערוץ…'));
   var popW = Math.min(250, Math.max(160, (window.innerWidth || 320) - 36));
-  L.popup({maxWidth: popW, autoPan: true, autoPanPaddingTopLeft: L.point(12, 200), autoPanPaddingBottomRight: L.point(12, 120)}).setLatLng([lat, lon]).setContent(box).openOn(map);
+  L.popup(tapPopupOptions(popW)).setLatLng([lat, lon]).setContent(box).openOn(map);
   loadTapData().then(function (data) {
     resolveTap(box, lat, lon, lat, lon, data, true);
   }).catch(function () {
