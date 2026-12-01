@@ -87,9 +87,9 @@ fieldset{border:1px solid #ccd;border-radius:8px;margin:8px 0;padding:8px}
  .tap-icon-k{font-size:8px}
  .tap-icon-v{font-size:10px}
 }
-.leaflet-popup-content{direction:rtl;text-align:right;overflow:auto;-webkit-overflow-scrolling:touch;position:relative}
-.leaflet-popup-content.has-acc{padding-top:20px}
-.tap-acc{position:absolute;top:5px;right:6px;z-index:2;max-width:62%;font-size:9px;font-weight:700;line-height:1.2;padding:2px 6px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.leaflet-popup-content{direction:rtl;text-align:right;overflow:auto;-webkit-overflow-scrolling:touch}
+.has-acc{position:relative;padding-top:18px}
+.tap-acc{position:absolute;top:2px;right:0;z-index:2;max-width:70%;font-size:9px;font-weight:700;line-height:1.2;padding:2px 6px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .tap-acc-green{background:#d8efd8;color:#1b7a2f}
 .tap-acc-lightgreen{background:#e7f3d4;color:#4a7c21}
 .tap-acc-yellow{background:#fff3c4;color:#8a6d00}
@@ -99,8 +99,8 @@ fieldset{border:1px solid #ccd;border-radius:8px;margin:8px 0;padding:8px}
 .tap-acc-medium{opacity:.8}
 .tap-acc-high{opacity:1}
 @media (max-width:480px){
- .leaflet-popup-content.has-acc{padding-top:18px}
- .tap-acc{font-size:8px;padding:2px 5px;top:4px;right:5px}
+ .has-acc{padding-top:16px}
+ .tap-acc{font-size:8px;padding:2px 5px}
 }
 .leaflet-popup-content .btn.alt{display:block;width:100%;white-space:normal;text-align:right}
 .leaflet-popup-pane{z-index:850}
