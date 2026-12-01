@@ -162,5 +162,29 @@ assert(slimSrc.indexOf('הגל הראשון משוער') !== -1 && slimSrc.index
 assert(slimSrc.indexOf('שמור כנקודה שלי') !== -1, 'save-point button remains');
 assert(Number((sw.match(/const C='flood-v(\d+)'/)||[])[1]) >= 52, 'service worker cache is at least flood-v52');
 
+var acc = JSON.parse(fs.readFileSync(path.join(root, 'site/data/segment_accuracy.json'), 'utf8'));
+var accDesert = Object.keys(acc.desert || {}).length, accNorth = Object.keys(acc.north_center || {}).length;
+assert(accDesert === 9249 && accNorth === 3247, 'published accuracy coverage is 9249 desert + 3247 north/center (got ' + accDesert + '/' + accNorth + ')');
+var accKeysOk = true, accBanned = false;
+['desert', 'north_center'].forEach(function (layer) {
+  Object.keys(acc[layer] || {}).forEach(function (id) {
+    var rec = acc[layer][id];
+    var keys = Object.keys(rec).sort();
+    if (keys.join(',') !== 'color,confidence,pod') accKeysOk = false;
+  });
+});
+assert(accKeysOk, 'accuracy JSON records have only pod, confidence and color');
+var accTxt = fs.readFileSync(path.join(root, 'site/data/segment_accuracy.json'), 'utf8');
+['ref_sid', 'n_events', 'fa_sy', 'area_ratio', 'eval_basis', '"source"', 'station_metrics'].forEach(function (k) {
+  if (accTxt.indexOf(k) !== -1) accBanned = true;
+});
+assert(!accBanned, 'accuracy JSON does not publish station ids, counts or raw eval fields');
+assert(!acc.north_center['3290'], 'hidden segments are omitted from the accuracy JSON');
+assert(acc.north_center['3361'] && acc.north_center['3361'].pod === 97 && acc.north_center['3361'].color === 'green' && acc.north_center['3361'].confidence === 'medium', 'Ayalon 3361 accuracy is 97% green, medium confidence');
+assert(acc.desert['7609'] && acc.desert['7609'].pod === 20 && acc.desert['7609'].color === 'red', 'Tzihor 7609 accuracy is 20% red');
+var tapSrc = fs.readFileSync(path.join(root, 'site/tap.js'), 'utf8');
+assert(tapSrc.indexOf('זוהו ') !== -1 && tapSrc.indexOf('מהשיטפונות') !== -1, 'stream popup badge wording is זוהו X% מהשיטפונות');
+assert(Number((sw.match(/const C='flood-v(\d+)'/)||[])[1]) >= 53, 'service worker cache is at least flood-v53');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('all checks passed');

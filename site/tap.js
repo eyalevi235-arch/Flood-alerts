@@ -58,7 +58,8 @@ function loadTapData() {
     // Flow duration (model estimate). Missing until the first hourly run writes them: null, no error.
     fetch('data/segment_duration.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
     fetch('data/segment_duration_nondesert.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch('data/basins_display_outside.geojson', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+    fetch('data/basins_display_outside.geojson', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+    fetch('data/segment_accuracy.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
   ]).then(function (pair) {
     pair[0] = applyBasinDisplayOverride(pair[0], pair[14]);
     var nahal = {};
@@ -109,7 +110,7 @@ function loadTapData() {
         if (g && g.type === 'LineString' && g.coordinates && g.coordinates.length > 1 && isFinite(d)) smallLines.push({coords: g.coordinates, d: d, region: pr[1]});
       });
     });
-    return {smallLines: smallLines, nahal: nahal, lines: lines, northLines: northLines, risk: pair[2], northRisk: pair[4], dur: pair[12], northDur: pair[13], fc: pair[0], coverage: (pair[6] && pair[6].features) || [], northSids: northSids, idMap: pair[5] || {}, ndGeomVersion: geomVersion, dgGeomVersion: (pair[1] && pair[1].desert_geom_version) || DESERT_GEOM_VERSION};
+    return {smallLines: smallLines, nahal: nahal, lines: lines, northLines: northLines, risk: pair[2], northRisk: pair[4], dur: pair[12], northDur: pair[13], fc: pair[0], coverage: (pair[6] && pair[6].features) || [], northSids: northSids, idMap: pair[5] || {}, ndGeomVersion: geomVersion, dgGeomVersion: (pair[1] && pair[1].desert_geom_version) || DESERT_GEOM_VERSION, acc: pair[15] || {}};
   });
   return tapCache;
 }
@@ -513,9 +514,26 @@ function iconRow(hit, risk) {
   row.appendChild(iconCell('prob', 'סיכוי', pct, pctCls));
   return row;
 }
+function accRecord(data, hit) {
+  if (!data || !data.acc || !hit || hit.seg == null) return null;
+  var layer = hit.region === 'north' ? 'north_center' : 'desert';
+  var rec = data.acc[layer] && data.acc[layer][String(hit.seg)];
+  if (!rec || rec.pod == null || !isFinite(rec.pod)) return null;
+  var color = rec.color;
+  if (['green', 'lightgreen', 'yellow', 'orange', 'red'].indexOf(color) === -1) return null;
+  return rec;
+}
+function appendAccuracyBadge(root, data, hit) {
+  var rec = accRecord(data, hit);
+  if (!rec) return;
+  var conf = rec.confidence === 'high' || rec.confidence === 'medium' ? rec.confidence : 'low';
+  root.classList.add('has-acc');
+  root.appendChild(el('div', 'tap-acc tap-acc-' + rec.color + ' tap-acc-' + conf, 'זוהו ' + rec.pod + '% מהשיטפונות'));
+}
 function fillSegment(root, hit, data, tol) {
   var risk = segRisk(data, hit.seg, hit.region);
   root.appendChild(iconRow(hit, risk));
+  appendAccuracyBadge(root, data, hit);
   root.appendChild(el('b', null, hit.name));
   if (hit.ext) root.appendChild(el('div', null, hit.extNote || 'הערכה לפי התחנה במעלה'));
   if (hit.region === 'north') {
