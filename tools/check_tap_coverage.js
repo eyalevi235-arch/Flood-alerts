@@ -78,5 +78,56 @@ assert(live(32.489583, 35.28375) === '8101', 'Kishon 8101 outlet stays basin 810
 var note = ctx.mappedChannelNote({stream: 'קישון', distM: 4100, basin: '8101'}, {'8101': 'קישון'});
 assert(note === 'הערוץ הממופה הקרוב: נחל קישון, במרחק 4.1 ק"מ', 'nearest-channel note is secondary text: ' + note);
 
+// Popup reach (300 m) is separate from the tight 80/100 m snap used for small streams
+// and from the 60 m saved-point resnap. Subscription resnap is unchanged.
+assert(ctx.TAP_STREAM_REACH_M === 300, 'popup stream reach is 300 m');
+assert(ctx.SNAP_MOUSE.m === 80 && ctx.SNAP_TOUCH.m === 100, 'tight snap caps stay 80/100 m');
+
+function ndLine(f) {
+  var p = f.properties || {}, g = f.geometry || {};
+  return {
+    coords: g.coordinates,
+    id: p.id,
+    name: p.name || '',
+    nameHe: p.name_he || '',
+    flowsInto: p.flows_into || '',
+    mainNahal: p.main_nahal || '',
+    area: Number(p.a),
+    basin: p.b != null ? String(p.b) : '',
+    region: 'north',
+    perennial: !!(p.p === 1 || p.p === true || p.perennial)
+  };
+}
+var ndStreamLines = (northLines.features || []).map(ndLine);
+
+// ~144 m off נחל איילון near נחלת יצחק (basin 17172). Old 80/100 m snap missed this and opened the 0% basin popup.
+var tapNear = ctx.tapStreamChoices(ndStreamLines, 32.075315, 34.792195, {}, 300);
+assert(tapNear.choices.length >= 1, '144 m off Ayalon finds a stream, not only a basin');
+assert(tapNear.choices[0].stream.indexOf('איילון') !== -1 || tapNear.choices[0].name.indexOf('איילון') !== -1, '144 m off Ayalon opens the Ayalon stream (got ' + tapNear.choices[0].name + ')');
+assert(tapNear.choices[0].distM > 100 && tapNear.choices[0].distM <= 300, 'Ayalon snap distance is in the widened popup reach (got ' + tapNear.choices[0].distM + ' m)');
+assert(tapNear.choices[0].distM <= ctx.TAP_STREAM_REACH_M, 'chosen Ayalon point is within the popup snap range of the tap');
+assert(Math.abs(tapNear.choices[0].distM - 144) < 8, 'Ayalon near-tap is about 144 m (got ' + tapNear.choices[0].distM + ')');
+
+// Between נחל איילון and נחל שפירים: chooser, sorted by distance, each option at the closest point on THAT stream.
+var tapBetween = ctx.tapStreamChoices(ndStreamLines, 32.034075, 34.814695, {}, 300);
+var betweenNames = tapBetween.choices.map(function (c) { return c.stream || c.name; });
+assert(tapBetween.choices.length >= 2, 'tap between two streams lists more than one stream (got ' + betweenNames.join(', ') + ')');
+assert(tapBetween.choices[0].distM <= tapBetween.choices[1].distM, 'chooser is sorted by distance');
+var seenStream = {};
+tapBetween.choices.forEach(function (c, i) {
+  var key = ctx.streamIdentity({nameHe: c.stream, name: c.name, region: c.region, id: c.seg});
+  assert(!seenStream[key], 'chooser has unique streams, no duplicate ' + c.name);
+  seenStream[key] = 1;
+  assert(c.distM <= ctx.TAP_STREAM_REACH_M, 'chooser point ' + c.name + ' is within snap range (' + c.distM + ' m)');
+  var only = ndStreamLines.filter(function (l) { return ctx.streamIdentity(l) === ctx.streamIdentity({nameHe: c.stream, region: 'north', id: c.seg}); });
+  var near = ctx.nearestStreams(only, 32.034075, 34.814695, 300, 8);
+  assert(near.length && near[0].distM <= ctx.TAP_STREAM_REACH_M, 'recomputed closest point for ' + c.name + ' is in range');
+  assert(c.seg === only[near[0].index].id, 'chooser ' + c.name + ' uses the closest segment (got ' + c.seg + ', closest ' + only[near[0].index].id + ')');
+  assert(Math.abs(c.lat - near[0].lat) < 1e-5 && Math.abs(c.lon - near[0].lon) < 1e-5, 'chooser ' + c.name + ' snaps to the closest point on that stream, not a far segment or centroid');
+});
+var hasAy = tapBetween.choices.some(function (c) { return (c.stream || c.name).indexOf('איילון') !== -1; });
+var hasSh = tapBetween.choices.some(function (c) { return (c.stream || c.name).indexOf('שפירים') !== -1; });
+assert(hasAy && hasSh, 'between-tap lists Ayalon and Shapirim');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('all checks passed');
