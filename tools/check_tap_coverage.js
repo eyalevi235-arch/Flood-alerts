@@ -152,5 +152,15 @@ assert(/row\.appendChild\(iconCell\('flood'/.test(tapSrc) && /row\.appendChild\(
 assert((tapSrc.match(/row\.appendChild\(iconCell\(/g) || []).length === 2, 'iconRow appends exactly two cells');
 assert(Number((sw.match(/const C='flood-v(\d+)'/)||[])[1]) >= 51, 'service worker cache is at least flood-v51');
 
+var slimSrc = fs.readFileSync(path.join(root, 'site/tap.js'), 'utf8');
+assert(slimSrc.indexOf('הערכה בלבד:') === -1, 'flow-time line no longer starts with הערכה בלבד');
+assert(slimSrc.indexOf('טווח טיפוסי') === -1, 'typical-range duration suffix is removed');
+assert(slimSrc.indexOf('שגיאה טיפוסית') === -1 && slimSrc.indexOf('DUR_DISCLAIMER') === -1, 'duration error disclaimer is removed');
+assert(slimSrc.indexOf('יש גם סימן לשיטפון חזק יותר בתחנה') === -1, 'stronger-station note is removed');
+assert(slimSrc.indexOf('משך זרימה משוער:') !== -1, 'estimated duration line remains');
+assert(slimSrc.indexOf('הגל הראשון משוער') !== -1 && slimSrc.indexOf('זה זמן ההגעה לנקודה הזו, לא למוצא האגן') !== -1, 'arrival-time wording is unchanged');
+assert(slimSrc.indexOf('שמור כנקודה שלי') !== -1, 'save-point button remains');
+assert(Number((sw.match(/const C='flood-v(\d+)'/)||[])[1]) >= 52, 'service worker cache is at least flood-v52');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('all checks passed');
