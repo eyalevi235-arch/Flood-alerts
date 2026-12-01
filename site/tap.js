@@ -410,7 +410,6 @@ function segRisk(data, seg, region) {
   if (pr == null) return null;
   return {p: pr, lead: r.lead ? r.lead[seg] : null, tp: r.tp ? r.tp[seg] : null, tm: r.tm ? r.tm[seg] : null, when: when, strong: r.strong ? r.strong[seg] : 0};
 }
-var DUR_DISCLAIMER = 'הערכת משך זרימה בלבד; שגיאה טיפוסית כ-9 שעות בנחלי המדבר וכ-20 שעות בצפון ובמרכז.';
 function segDuration(data, seg, region) {
   var r = (region === 'north' || region === 'north_center') ? data.northDur : data.dur;
   if (!r || !Array.isArray(r.dur) || seg == null || seg < 0 || seg >= r.dur.length) return null;
@@ -428,11 +427,7 @@ function atAlertThr(prob, region) {
 function durHours(h) { return h < 1 ? 'פחות משעה' : 'כ-' + Math.round(h) + ' שעות'; }
 function appendDuration(root, d) {
   if (!d || !isFinite(d.h)) return;
-  var line = 'משך זרימה משוער: ' + durHours(d.h);
-  if (d.lo != null && d.hi != null && isFinite(d.lo) && isFinite(d.hi)) line += ' (טווח טיפוסי ' + Math.round(d.lo) + '–' + Math.round(d.hi) + ' שעות)';
-  root.appendChild(el('div', null, line));
-  if (d.label) root.appendChild(el('div', 'muted', String(d.label)));
-  root.appendChild(el('div', 'muted dur-note', DUR_DISCLAIMER));
+  root.appendChild(el('div', null, 'משך זרימה משוער: ' + durHours(d.h)));
 }
 // Basin popup: flow_duration_* merged into the basin feature if present, else the basin's own segments (they inherit the basin outlet value).
 function basinDuration(data, p) {
@@ -536,13 +531,12 @@ function fillSegment(root, hit, data, tol) {
     root.appendChild(el('div', null, 'סיכוי לשיטפון בנקודה: ' + Math.round(prob * 100) + '% · ' + riskClass(prob)));
     var medH = risk.tm != null ? risk.tm / 60 : null, p10H = risk.tp != null ? risk.tp / 60 : null;
     if (medH != null) {
-      var line = 'הערכה בלבד: זמן הזרימה האופייני עד לקצה המקטע הוא ' + (fmtHours(medH) || '—');
+      var line = 'זמן הזרימה האופייני עד לקצה המקטע הוא ' + (fmtHours(medH) || '—');
       if (p10H != null && Math.abs(p10H - medH) > 0.2) line += ' (תרחיש מהיר ' + fmtHours(p10H) + ')';
       line += '.';
       root.appendChild(el('div', null, line));
     }
     if (atAlertThr(prob, hit.region === 'north' ? 'north_center' : 'desert')) appendDuration(root, segDuration(data, hit.seg, hit.region));
-    if (hit.region === 'north' && risk.strong) root.appendChild(el('div', null, 'יש גם סימן לשיטפון חזק יותר בתחנה.'));
     if (prob >= 0.05 && risk.when) {
       var until = risk.lead != null ? risk.lead : (risk.when.getTime() - Date.now()) / 3600000;
       var when = until < 0 ? 'לפי ההערכה הגל כבר אמור היה להגיע או לעבור.' : ('הגל הראשון משוער בסביבות ' + ilClock(risk.when) + ' (' + fmtHours(Math.max(0, until)) + ').');
