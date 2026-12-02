@@ -18,5 +18,5 @@ jobs:
         run: python tools/check_viewpoint_stream_distance.py
       - name: public_viewpoint strips hydro fields
         run: |
-          python -m pip install pandas
+          python -m pip install --require-hashes -r requirements.txt
           PYTHONPATH=engine python -m unittest engine/test_public_viewpoint.py
