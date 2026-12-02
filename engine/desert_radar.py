@@ -1,0 +1,222 @@
+"""Desert display from the VM radar run (hourly Action side).
+
+The VM (ICON + IMS radar) already publishes a sanitized file, branch `radar-live`, radar_live/latest.json
+(probabilities, arrival/lead/travel times and ids only; see the VM tools/sanitize.py allowlist). The hourly workflow
+fetches it with git (no token, no radar access, no Open-Meteo call) and this module overlays ONLY the desert part
+on this run's ICON outputs: segment_risk.json (p, lead, em, tp, tm per segment) and the desert basin fill in
+risk_live.geojson. North/centre, alerts, push and viewpoints are not touched.
+
+Fail-safe: any problem (missing/unreadable file, schema or allowlist, source != radar, stale issue time or radar frame,
+different threshold, id layout that does not fit this repo's desert segments/basins, out-of-range values) returns None
+and the ICON-only desert outputs stay exactly as they were. Whole-file switch: no mixing of single basins from a bad file.
+
+Mode (env DESERT_RADAR_MODE): on (default) = overlay; shadow = validate + log only; off = nothing happens.
+Nothing here reads, writes or logs radar grids or rain amounts: only the allowlisted fields are copied."""
+import json, math, os, re
+import datetime as dt
+
+MODES = ('off', 'shadow', 'on')
+MAX_ISSUE_AGE_MIN = 50   # VM cadence 30 min (13,43); Action at :07/:37 sees 22-25 min, one late run still passes
+MAX_FRAME_AGE_MIN = 70   # newest radar frame is ~10 min older than the VM issue time
+MIN_COVER = 0.95         # VM must score >= 95% of the segments this run scored
+MAX_UNKNOWN = 0.01       # at most 1% of the VM's scored ids may be unknown here (VM geometry copy can lag by a few removed ids); they are skipped
+MIN_TT_MATCH = 0.99      # travel times (tp/tm, rain independent) must equal this run's on >= 99% of common segments = same geometry
+ALLOW = {
+    'root': {'schema', 'issued_utc', 'engine_sha', 'engine', 'source', 'radar_latest_frame_utc', 'radar_hours_used',
+             'bias', 'thr', 'desert_seg', 'nondesert_seg', 'desert_basins', 'nondesert_basins', 'alerts',
+             'desert_geom', 'nd_geom', 'forecast_age_h', 'engine_issued_utc'},
+    'desert_seg': {'v', 't0', 'issued', 'p', 'lead', 'em', 'tp', 'tm'},
+    'desert_basins': {'sid', 'risk', 'rcov'},
+}
+FORBID = re.compile(r'rain|_mm|mm_|^mm$|max24|r24|gauge|station|dbz|precip|grid', re.I)
+
+
+def mode():
+    m = (os.environ.get('DESERT_RADAR_MODE') or 'on').strip().lower()
+    return m if m in MODES else 'off'
+
+
+def _f(name, default):
+    try:
+        v = float(os.environ.get(name, ''))
+        return v if math.isfinite(v) and v > 0 else default
+    except ValueError:
+        return default
+
+
+def parse_utc(s):
+    if not isinstance(s, str) or not s.strip():
+        return None
+    t = s.strip().replace(' ', 'T')
+    if t.endswith('Z'):
+        t = t[:-1] + '+00:00'
+    try:
+        d = dt.datetime.fromisoformat(t)
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.astimezone(dt.timezone.utc)
+
+
+def load(path):
+    """-> (json or None, error). NaN/Infinity are rejected."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c))), None
+    except FileNotFoundError:
+        return None, 'missing'
+    except (OSError, ValueError) as e:
+        return None, f'unreadable {type(e).__name__}'
+
+
+def _num(x, lo=None, hi=None, integer=False):
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+        return False
+    if integer and not float(x).is_integer():
+        return False
+    return (lo is None or x >= lo) and (hi is None or x <= hi)
+
+
+def _keys(o, allowed, path, err):
+    if not isinstance(o, dict):
+        err.append(f'{path} not an object'); return
+    for k in o:
+        if k not in allowed or FORBID.search(k):
+            err.append(f'{path}.{k} not allowed')
+
+
+def validate(J, compact, seg_ids, desert_basin_sids, thr, now=None):
+    """-> (ok, reason, detail).
+    compact: this run's segment_risk dict (p, tp, tm lists; None = no segment / not scored); seg_ids: ids that exist as desert segments;
+    desert_basin_sids: str sids of desert basins this run scored; thr: this repo's desert alert threshold."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    if not isinstance(J, dict):
+        return False, 'schema', 'not an object'
+    need = ('schema', 'issued_utc', 'source', 'radar_latest_frame_utc', 'radar_hours_used', 'desert_seg', 'desert_basins', 'thr')
+    miss = [k for k in need if k not in J]
+    if miss or J.get('schema') != 1:
+        return False, 'schema', f'missing {miss[:4]}' if miss else f'schema {J.get("schema")!r}'
+    err = []
+    _keys(J, ALLOW['root'], 'root', err)
+    for s in ('desert_seg', 'desert_basins'):
+        _keys(J[s], ALLOW[s], s, err)
+    if err:
+        return False, 'schema', '; '.join(err[:4])
+    if J.get('source') != 'radar' or J.get('engine') not in (None, 'flood_engine'):
+        return False, 'vm_forecast', f'source {J.get("source")!r}'
+    if not _num(J.get('radar_hours_used'), 1, integer=True):
+        return False, 'vm_forecast', 'no radar hours'
+    iss, fr = parse_utc(J.get('issued_utc')), parse_utc(J.get('radar_latest_frame_utc'))
+    if iss is None or fr is None:
+        return False, 'schema', 'bad timestamps'
+    ia, fa = (now - iss).total_seconds() / 60, (now - fr).total_seconds() / 60
+    if ia < -10 or fa < -10 or ia > _f('DESERT_RADAR_MAX_ISSUE_AGE_MIN', MAX_ISSUE_AGE_MIN) or fa > _f('DESERT_RADAR_MAX_FRAME_AGE_MIN', MAX_FRAME_AGE_MIN):
+        return False, 'stale', f'issued {ia:.0f} min, frame {fa:.0f} min'
+    t = J.get('thr')
+    if not isinstance(t, dict) or not _num(t.get('desert')) or abs(float(t['desert']) - float(thr)) > 1e-9:
+        return False, 'threshold', 'desert threshold differs from this repo'
+    ds, db = J['desert_seg'], J['desert_basins']
+    try:
+        local_p = compact['p']; n = len(local_p)
+        for k in ('p', 'lead', 'em', 'tp', 'tm'):
+            if not isinstance(ds[k], list) or len(ds[k]) != n:
+                return False, 'geometry', f'desert_seg.{k} length'
+        if not isinstance(db['sid'], list) or not isinstance(db['risk'], list) or len(db['sid']) != len(db['risk']):
+            return False, 'geometry', 'desert_basins length'
+    except (KeyError, TypeError):
+        return False, 'schema', 'arrays missing'
+    ok_ids = set(seg_ids)
+    nn = unknown = common = same = 0
+    for i in range(n):
+        p = ds['p'][i]
+        if p is None:
+            continue
+        nn += 1
+        if not _num(p, 0, 1):
+            return False, 'values', f'desert_seg.p[{i}]'
+        if not (ds['lead'][i] is None or _num(ds['lead'][i], 0, 400)) or not _num(ds['em'][i], -2000, 20000, True) \
+                or not (ds['tp'][i] is None or _num(ds['tp'][i], 0, 20000, True)) or not (ds['tm'][i] is None or _num(ds['tm'][i], 0, 20000, True)):
+            return False, 'values', f'desert_seg times at {i}'
+        if i not in ok_ids:
+            unknown += 1; continue
+        if ds['tp'][i] is not None and compact['tp'][i] is not None:
+            common += 1; same += (ds['tp'][i] == compact['tp'][i] and ds['tm'][i] == compact['tm'][i])
+    if nn and unknown > MAX_UNKNOWN * nn:
+        return False, 'geometry', f'{unknown} unknown segment ids'
+    if common and same < MIN_TT_MATCH * common:
+        return False, 'geometry', f'travel times differ on {common - same}/{common} segments'
+    nn -= unknown
+    local_nn = sum(1 for x in local_p if x is not None)
+    if local_nn and nn < MIN_COVER * local_nn:
+        return False, 'values', f'coverage {nn}/{local_nn}'
+    want = set(desert_basin_sids)
+    nb = 0
+    for s, r in zip(db['sid'], db['risk']):
+        if r is None:
+            continue
+        nb += 1
+        if not _num(r, 0, 1) or str(s) not in want:
+            return False, 'geometry' if str(s) not in want else 'values', 'desert_basins'
+    if want and nb < MIN_COVER * len(want):
+        return False, 'values', f'basin coverage {nb}/{len(want)}'
+    return True, 'ok', dict(issue_age_min=round(ia, 1), frame_age_min=round(fa, 1), segments=nn, basins=nb)
+
+
+def apply_segments(compact, J, seg_ids):
+    """Copy p/lead/em/tp/tm of every segment the VM scored (and that exists here) into this run's compact segment_risk dict
+    (in place). Segments the VM left empty keep this run's ICON value; ids unknown here are skipped."""
+    ds = J['desert_seg']
+    ok_ids = set(seg_ids)
+    for i, p in enumerate(ds['p']):
+        if p is None or i not in ok_ids:
+            continue
+        compact['p'][i] = round(float(p), 3)
+        for k in ('lead', 'em', 'tp', 'tm'):
+            compact[k][i] = ds[k][i]
+    compact['src'] = 'icon+radar'
+    return compact
+
+
+def apply_basins(R, J, compact, outlet_seg):
+    """Desert basin fill from the VM. Fill = max(VM basin risk, soft-gated risk at the basin's outlet segment): the VM's engine
+    copy may still hold the old hard 5 mm gate (0 where the basin saw < 5 mm), the outlet segment carries the soft-gated value
+    of the same model on the same cells. Returns the number of basins updated (R is changed in place)."""
+    vm = {str(s): r for s, r in zip(J['desert_basins']['sid'], J['desert_basins']['risk']) if r is not None}
+    n = 0
+    for f in R.get('features') or []:
+        q = f.get('properties') or {}
+        sid = str(q.get('sid'))
+        if sid not in vm or _int_or_none(q.get('desert')) != 1:
+            continue
+        r = float(vm[sid])
+        o = outlet_seg.get(sid)
+        try:
+            po = compact['p'][int(o)] if o is not None else None
+        except (IndexError, TypeError, ValueError):
+            po = None
+        if po is not None:
+            r = max(r, float(po))
+        r = round(r, 3)
+        q.update(risk=r, risk_live=r, eta_peak_rain=None, src='radar')
+        q.pop('error', None)
+        n += 1
+    return n
+
+
+def _int_or_none(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def status(mode_, reason, detail=None, J=None):
+    d = dict(mode=mode_, source='icon+radar' if reason == 'ok' and mode_ == 'on' else 'icon', reason=reason)
+    if isinstance(detail, dict):
+        d.update(detail)
+    elif detail:
+        d['detail'] = str(detail)[:120]
+    if isinstance(J, dict) and reason == 'ok':
+        d['radar_issued_utc'] = J.get('issued_utc'); d['radar_frame_utc'] = J.get('radar_latest_frame_utc')
+    return d

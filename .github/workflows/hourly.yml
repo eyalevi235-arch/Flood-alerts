@@ -12,6 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions: {contents: write}
+    env:
+      # Desert lines/basin fill from the VM radar run (engine/desert_radar.py). on (default) = overlay, falls back to this run's
+      # ICON desert outputs on any problem; shadow = validate + log only; off = today's behaviour. Set the repo variable to switch.
+      DESERT_RADAR_MODE: ${{ vars.DESERT_RADAR_MODE || 'on' }}
     outputs:
       publish: ${{ steps.forecast.outputs.publish }}
     steps:
@@ -29,6 +33,15 @@ jobs:
       - name: Fail-fast strict JSON/GeoJSON check (before model)
         run: python tools/check_json_strict.py site/data
       - run: python -m pip install --require-hashes -r requirements.txt
+      - name: Fetch VM radar output for the desert (git only; no Open-Meteo calls, no radar access)
+        if: env.DESERT_RADAR_MODE != 'off'
+        continue-on-error: true
+        run: |
+          mkdir -p .radar_live
+          rm -f .radar_live/latest.json
+          if git fetch --no-tags --depth 1 origin refs/heads/radar-live; then
+            git show FETCH_HEAD:radar_live/latest.json > .radar_live/latest.json || rm -f .radar_live/latest.json
+          fi
       - name: Forecast + alerts + push
         id: forecast
         env:

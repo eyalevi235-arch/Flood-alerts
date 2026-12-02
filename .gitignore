@@ -24,3 +24,7 @@ tmp/
 
 # Local / Actions Open-Meteo HTTP cache (public forecast data; never commit).
 .om_cache/
+
+# VM radar output fetched by the hourly job (probabilities only); never committed. Raw radar grids must never be in the repo.
+.radar_live/
+radar_rain_grid*
