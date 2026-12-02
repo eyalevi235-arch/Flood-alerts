@@ -62,6 +62,18 @@ function northStyle(f){
  if(z<=8)w=Math.max(w,2.6);
  return {color:northColor(prob),weight:w,opacity:.95,dashArray:ndPerennial(pr)?null:'7 5',interactive:false};
 }
+// Desert stream lines: same per-segment probability as the tap popup (segment_risk.json p, indexed by segment id; extensions use src_seg).
+// At or above the desert alert threshold the line takes the legend colour (min. yellow) and is a little thicker; below it, today's blue.
+function desertStyle(probs){
+ return f=>{
+  const pr=f.properties||{};
+  const id=Number(Number(pr.ext)===1?pr.src_seg:pr.id);
+  const p=Number(probs[id]);
+  const dash=pr._dash?'6 5':null;
+  if(probs[id]!=null&&Number.isFinite(p)&&p>=DESERT_THR)return {color:col(Math.max(p,.1)),weight:p>=.5?3.4:2.6,opacity:.95,dashArray:dash,interactive:false};
+  return {color:'#1565c0',weight:1.6,opacity:.85,dashArray:dash,interactive:false};
+ };
+}
 function basinStyle(p){
  const perennial=!!(p&&p.perennial);
  return {color:'#5c6b76',weight:.6,opacity:.5,fillColor:perennial?'#8aa':col(p.risk??p.risk_raw),fillOpacity:perennial?0.08:0.1,interactive:false};
@@ -206,7 +218,7 @@ async function init(){
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
  $('#per').onchange=()=>{loadRisk();if(northL)northL.setStyle(northStyle);};
- Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null)]).then(([g,x])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));streamL=L.geoJSON(dashSplit(g),{style:f=>({color:'#1565c0',weight:1.6,opacity:.85,dashArray:f.properties&&f.properties._dash?'6 5':null}),interactive:false}).addTo(map)});
+ Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null)]).then(([g,x,sr])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[]),interactive:false}).addTo(map)});
  const north=$('#north');
  if(north){
   if(localStorage.north_layer==='0')north.checked=false;

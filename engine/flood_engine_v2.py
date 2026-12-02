@@ -147,7 +147,7 @@ def live_risk(g,now,basins_geojson,hours=48):
             n+=1
             try:
                 pr,T,row=model_prob(g,z,p['olat'],p['olon'],now,now+pd.Timedelta(hours=hours),sid=p.get('sid')); r24=(row or {}).get('pd_r24',0)
-                pr=0.0 if r24<DRY_MM else pr
+                pr=pr*min(1.0,max(r24,0)/DRY_MM)   # soft dry gate, same scaling as evaluate_basin/score_channel_segments (was a hard 0 below DRY_MM)
                 q.update(risk=round(pr,3),risk_live=round(pr,3),event_rain_mm=round(float(r24),1),eta_peak_rain=il(T) if T is not None else None)
             except Exception as e: q['error']=type(e).__name__
         feats.append(dict(f,properties=q))

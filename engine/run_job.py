@@ -57,6 +57,32 @@ def jsave(p,o,indent=None):
     if os.path.abspath(p).startswith(os.path.abspath(SITE)+os.sep): o=_public(o)
     json.dump(o,open(p+'.tmp','w'),ensure_ascii=False,indent=indent,default=str,allow_nan=False,separators=None if indent else (',',':')); os.replace(p+'.tmp',p)
 norm=lambda x:str(x).replace('נחל ','').strip()
+def desert_outlets():
+    import gzip
+    with gzip.open(f'{ROOT}/data/channel_segments.json.gz','rt') as f: return (json.load(f).get('meta') or {}).get('basin_outlet_segment') or {}
+def desert_radar_step(compact,seg_ids,R,now):
+    """Desert outputs from the VM radar run (branch radar-live, fetched by the workflow with git; see engine/desert_radar.py).
+    Any problem leaves this run's ICON-only desert files untouched. Duration/fans above were computed from the ICON run on purpose.
+    Only probabilities, times and ids are copied; nothing here handles radar grids or rain amounts."""
+    import desert_radar as dr
+    m=dr.mode(); st=dr.status(m,'off')
+    if m=='off': print('desert radar: off (DESERT_RADAR_MODE=off)'); return st
+    try:
+        J,e=dr.load(os.environ.get('RADAR_LIVE_FILE') or f'{ROOT}/.radar_live/latest.json')
+        if J is None: st=dr.status(m,'missing',e)
+        elif compact is None or seg_ids is None: st=dr.status(m,'no_icon_segments')
+        else:
+            dsids=[str(f['properties'].get('sid')) for f in R.get('features',[]) if (f.get('properties') or {}).get('desert')==1 and f['properties'].get('risk') is not None]
+            ok,reason,detail=dr.validate(J,compact,seg_ids,dsids,DESERT_THR,now=dt.datetime.now(dt.timezone.utc))
+            st=dr.status(m,reason,detail,J)
+            if ok and m=='on':
+                dr.apply_segments(compact,J,seg_ids); jsave(f'{SITE}/segment_risk.json',compact)
+                nb=dr.apply_basins(R,J,compact,desert_outlets()); jsave(f'{SITE}/risk_live.geojson',R)
+                st['basins_updated']=nb
+    except Exception:
+        traceback.print_exc(); st=dr.status(m,'error')
+    print(f'desert radar: mode={st["mode"]} source={st["source"]} reason={st["reason"]}'+(f' issued={st.get("radar_issued_utc")} segments={st.get("segments")} basins={st.get("basins_updated")}' if st['reason']=='ok' else ''))
+    return st
 def _main():
     t0=time.time(); now=pd.Timestamp.now('UTC').tz_localize(None).floor('h'); g=None; err=None
     if os.environ.get('USE_IMS_RADAR','0')=='1': print('USE_IMS_RADAR=1 ignored: radar input not supported in the Actions engine (needs IMS token + regridding)')
@@ -77,6 +103,7 @@ def _main():
         _publish_output(False, reason)
         return 0
     print(f'grid {g.name} {g.t[0]}..{g.t[-1]} max cell total {float(g.cs[-1].max()):.1f} mm ({time.time()-t0:.0f}s)')
+    compact_d=None; seg_ids=None
     A=fe.evaluate_points(g,now); out=dict(issued=fe.il(now),source=f'flood_engine/{g.name}',stub=False,alerts=A); jsave(f'{SITE}/alerts_latest.json',out,1)
     try:
         segs=fe.score_channel_segments(g,now)
@@ -92,6 +119,7 @@ def _main():
             em=[int(round((s['eta']-now).total_seconds()/60)) if s['eta'] is not None else -1 for s in segs_d],
             tp=[int(round(s['tt_p10_s']/60)) if s['tt_p10_s'] is not None else None for s in segs_d],tm=[int(round(s['tt_med_s']/60)) if s['tt_med_s'] is not None else None for s in segs_d])
         jsave(f'{SITE}/segment_risk.json',compact)
+        compact_d=compact; seg_ids={int(x['id']) for x in segs}
         print(f'segments: {len(segs)} scored, {sum(s["prob"]>=DESERT_THR for s in segs)} with prob>={DESERT_THR} ({time.time()-t0:.0f}s)')
     except Exception:
         traceback.print_exc(); print('segment scoring failed')
@@ -127,6 +155,7 @@ def _main():
         _fans.write_from_job(fe, now, SITE)
     except Exception:
         traceback.print_exc(); print('alluvial fans failed')
+    dr_st=desert_radar_step(compact_d,seg_ids,R,now)
     # static viewpoints.json = viewpoints.csv + historical first waves + current alert (replaces /api/viewpoints)
     vp=pd.read_csv(f'{ROOT}/data/viewpoints.csv').fillna(''); fw=pd.read_csv(f'{ROOT}/data/first_wave_times.csv').fillna(''); al={a['point']:a for a in A}; V=[]
     for _,v in vp.iterrows():
@@ -136,7 +165,7 @@ def _main():
     jsave(f'{SITE}/viewpoints.json',V)
     dates=sorted(os.path.basename(p)[5:15] for p in glob.glob(f'{SITE}/risk_20*.geojson'))
     pub=vapid_public()
-    jsave(f'{SITE}/config.json',dict(vapid_public=pub,risk_dates=dates,live=out['issued'],subscribe_url=os.environ.get('SUBSCRIBE_URL',''),now=dt.datetime.now(dt.timezone.utc).isoformat(),nd_geom_version='v3e',desert_geom_version='v8p',desert_alert_thr=DESERT_THR),1)
+    jsave(f'{SITE}/config.json',dict(vapid_public=pub,risk_dates=dates,live=out['issued'],subscribe_url=os.environ.get('SUBSCRIBE_URL',''),now=dt.datetime.now(dt.timezone.utc).isoformat(),nd_geom_version='v3e',desert_geom_version='v8p',desert_alert_thr=DESERT_THR,desert_source=dr_st),1)
     nal=sum(a['prob']>=(0.3 if a.get('region')=='north_center' else DESERT_THR) for a in A); print(f'alerts: {len(A)} points, {nal} with prob>={DESERT_THR} (engine {fe.__name__}); risk: {n} basins scored; vapid_public={"secret" if os.environ.get("VAPID_PUBLIC_KEY","").strip() else ("file" if pub else "missing")}; {time.time()-t0:.0f}s')
     notify(A,g,now); _publish_output(True); return 0
 # Same 60 m cap as site/tap_basin.js NORTH_RESNAP_M / snapToleranceMeters. No zoom on the server.
