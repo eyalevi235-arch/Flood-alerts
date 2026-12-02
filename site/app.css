@@ -198,3 +198,10 @@ body.flood-flow-paused .leaflet-pane .flood-flow-wave{animation-play-state:pause
 #editor-gate-err[hidden]{display:none}
 .editor-gate-actions{display:flex;gap:8px;margin-top:8px}
 .editor-gate-actions .btn{flex:1;margin:0;min-height:44px}
+
+/* Share + add-to-home-screen buttons in settings */
+.share-actions{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.share-actions .btn{width:100%;margin:0;min-height:44px;font:inherit;font-size:16px;cursor:pointer}
+.share-wa{display:block;width:100%;margin:8px 0 0;min-height:44px;line-height:26px;text-align:center;text-decoration:none;box-sizing:border-box}
+.share-wa[hidden],#share-status[hidden],#install-hint[hidden]{display:none}
+#share-status,#install-hint{margin:8px 0 0}
