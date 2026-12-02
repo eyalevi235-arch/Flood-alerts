@@ -345,7 +345,7 @@ def custom_point_alert(g,now,c):
         eta,lead=rec['eta'],rec['lead']
         if rec['prob']<0.05: eta,lead=None,None
         return dict(point=c['id'],name='הנקודה שלי · '+(rec.get('name') or 'צפון/מרכז'),nahal=rec.get('nahal') or 'נחל',prob=rec['prob'],
-            eta_first_wave=il(eta),eta_peak=None,hours_until_first_wave=lead,region='north_center',
+            eta_first_wave=il(eta),eta_peak=None,hours_until_first_wave=lead,region='north_center',sub=rec.get('sub'),thr=nd.alert_thr_for(rec.get('sub')),
             rain_summary=dict(basin_mean_mm=rec['rain'],max_cell_mm_h=None),confidence='low',estimate=True,channel=True,source='nondesert_flow')
     if seg is None or seg=='':
         fc=evaluate_basin(g,now,c.get('sid'))

@@ -99,10 +99,11 @@ function loadTapData() {
     });
     var geomVersion = (pair[3] && pair[3].nd_geom_version) || (typeof ND_GEOM_VERSION !== 'undefined' ? ND_GEOM_VERSION : 'v3e');
     var northSids = {};
+    var northSub = {};
     northLines.forEach(function (line) { if (line.basin) northSids[line.basin] = 1; });
     ((pair[7] && pair[7].features) || []).forEach(function (f) {
       var sid = f.properties && f.properties.sid;
-      if (sid != null) northSids[String(sid)] = 1;
+      if (sid != null) { northSids[String(sid)] = 1; if (f.properties.sub) northSub[String(sid)] = f.properties.sub; }
     });
     var smallLines = [];
     [[pair[8], 'north'], [pair[9], 'desert']].forEach(function (pr) {
@@ -111,7 +112,7 @@ function loadTapData() {
         if (g && g.type === 'LineString' && g.coordinates && g.coordinates.length > 1 && isFinite(d)) smallLines.push({coords: g.coordinates, d: d, region: pr[1]});
       });
     });
-    return {smallLines: smallLines, nahal: nahal, lines: lines, northLines: northLines, risk: pair[2], northRisk: pair[4], dur: pair[12], northDur: pair[13], fc: pair[0], coverage: (pair[6] && pair[6].features) || [], northSids: northSids, idMap: pair[5] || {}, ndGeomVersion: geomVersion, dgGeomVersion: (pair[1] && pair[1].desert_geom_version) || DESERT_GEOM_VERSION, acc: pair[15] || {}, radar: pair[16] || window._radarFlags || null};
+    return {smallLines: smallLines, nahal: nahal, lines: lines, northLines: northLines, risk: pair[2], northRisk: pair[4], dur: pair[12], northDur: pair[13], fc: pair[0], coverage: (pair[6] && pair[6].features) || [], northSids: northSids, northSub: northSub, idMap: pair[5] || {}, ndGeomVersion: geomVersion, dgGeomVersion: (pair[1] && pair[1].desert_geom_version) || DESERT_GEOM_VERSION, acc: pair[15] || {}, radar: pair[16] || window._radarFlags || null};
   });
   return tapCache;
 }
@@ -410,7 +411,7 @@ function segRisk(data, seg, region) {
   if (em != null && em !== -1 && r.t0) when = new Date((r.t0 + em * 60) * 1000);
   var pr = parseRisk(r.p[seg]);
   if (pr == null) return null;
-  return {p: pr, lead: r.lead ? r.lead[seg] : null, tp: r.tp ? r.tp[seg] : null, tm: r.tm ? r.tm[seg] : null, when: when, strong: r.strong ? r.strong[seg] : 0};
+  return {p: pr, lead: r.lead ? r.lead[seg] : null, tp: r.tp ? r.tp[seg] : null, tm: r.tm ? r.tm[seg] : null, when: when, strong: r.strong ? r.strong[seg] : 0, sub: north && r.sub ? r.sub[seg] : null};
 }
 function segDuration(data, seg, region) {
   var r = (region === 'north' || region === 'north_center') ? data.northDur : data.dur;
@@ -422,9 +423,9 @@ function segDuration(data, seg, region) {
   return {h: Number(h), lo: lo == null ? null : Number(lo), hi: hi == null ? null : Number(hi), label: label || null};
 }
 // Duration shows only at/above the site's alert threshold for the region (app.js thrFor: config desert_alert_thr, north/center, or the user's own).
-function atAlertThr(prob, region) {
+function atAlertThr(prob, region, sub) {
   if (prob == null || !isFinite(prob) || typeof thrFor !== 'function') return false;
-  return prob >= thrFor({region: region});
+  return prob >= thrFor({region: region, sub: sub});
 }
 function durHours(h) { return h < 1 ? 'פחות משעה' : 'כ-' + Math.round(h) + ' שעות'; }
 function appendDuration(root, d) {
@@ -522,7 +523,7 @@ function iconRow(hit, risk) {
   var exp = 'אין נתון', pct = '—', pctCls = '';
   if (risk && isFinite(risk.p)) {
     var region = hit.region === 'north' ? 'north_center' : 'desert';
-    if (!atAlertThr(risk.p, region)) exp = 'לא צפוי';
+    if (!atAlertThr(risk.p, region, risk.sub)) exp = 'לא צפוי';
     else {
       var until = risk.lead != null && isFinite(Number(risk.lead)) ? Number(risk.lead) : (risk.when ? (risk.when.getTime() - Date.now()) / 3600000 : null);
       exp = (until == null || !isFinite(until)) ? 'צפוי' : shortHours(until);
@@ -575,7 +576,7 @@ function fillSegment(root, hit, data, tol) {
       line += '.';
       root.appendChild(el('div', null, line));
     }
-    if (atAlertThr(prob, hit.region === 'north' ? 'north_center' : 'desert')) appendDuration(root, segDuration(data, hit.seg, hit.region));
+    if (atAlertThr(prob, hit.region === 'north' ? 'north_center' : 'desert', risk.sub)) appendDuration(root, segDuration(data, hit.seg, hit.region));
     if (prob >= 0.05 && risk.when) {
       var until = risk.lead != null ? risk.lead : (risk.when.getTime() - Date.now()) / 3600000;
       var when = until < 0 ? 'לפי ההערכה הגל כבר אמור היה להגיע או לעבור.' : ('הגל הראשון משוער בסביבות ' + ilClock(risk.when) + ' (' + fmtHours(Math.max(0, until)) + ').');
@@ -670,7 +671,7 @@ function paintBasin(box, lat, lon, data, nearest) {
     box.appendChild(el('b', null, txt(p.name_he || p.main_nahal, 'אגן')));
     box.appendChild(el('div', 'muted', 'הנקודה אינה על ערוץ מסומן — מוצג לפי האגן'));
     box.appendChild(el('div', null, 'סיכוי לשיטפון באגן: ' + (prob == null ? '—' : Math.round(prob * 100) + '%') + (prob == null ? '' : ' · ' + riskClass(prob))));
-    if (atAlertThr(prob, data.northSids && data.northSids[String(p.sid)] ? 'north_center' : 'desert')) appendDuration(box, basinDuration(data, p));
+    if (atAlertThr(prob, data.northSids && data.northSids[String(p.sid)] ? 'north_center' : 'desert', data.northSub ? data.northSub[String(p.sid)] : null)) appendDuration(box, basinDuration(data, p));
     appendNearestStreamRow(box, lat, lon, near, data);
     var saved = loadMyPoints().some(function (x) { return x.seg == null && x.sid === String(p.sid) && Math.abs(x.lat - lat) < 0.002 && Math.abs(x.lon - lon) < 0.002; });
     var btn = el('button', 'btn', saved ? 'הנקודה הזו כבר שמורה' : 'שמור כנקודה שלי');
@@ -736,7 +737,7 @@ async function appendMyPointAlerts(host) {
     var prop = onChannel ? null : (bySid[String(p.sid)] || {});
     var prob = onChannel ? (risk && isFinite(risk.p) ? risk.p : null) : parseRisk(prop && prop.risk);
     var card = el('div', 'card al' + (prob != null && prob >= 0.5 ? ' hi' : prob != null && prob >= 0.3 ? ' mid' : ''));
-    card.appendChild(el('h3', null, txt(p.name, 'הנקודה שלי') + (prob != null && prob >= (PREFS && PREFS.threshold || 0.3) ? ' · סיכוי מעל הסף' : '')));
+    card.appendChild(el('h3', null, txt(p.name, 'הנקודה שלי') + (prob != null && prob >= (p.region === 'north_center' && typeof thrFor === 'function' ? thrFor({region: 'north_center', sub: onChannel && risk ? risk.sub : (data.northSub ? data.northSub[String(p.sid)] : null)}) : (PREFS && PREFS.threshold || 0.3)) ? ' · סיכוי מעל הסף' : '')));
     card.appendChild(el('div', 'muted', onChannel ? (p.region === 'north_center' ? 'מודל צפון/מרכז — פחות מדויק, מבוסס תחנות הידרומטריות' : 'נקודה על ערוץ. ההגעה היא הערכה לקצה המקטע.') : 'נקודה שאינה על ערוץ מסומן. ההערכה היא לפי האגן.'));
     card.appendChild(el('div', null, (onChannel ? 'סיכוי בנקודה: ' : 'סיכוי באגן: ') + (prob == null ? '—' : Math.round(prob * 100) + '% · ' + riskClass(prob))));
     if (onChannel && risk.tm != null) card.appendChild(el('div', 'muted', 'זמן זרימה משוער עד לקצה המקטע: ' + fmtHours(risk.tm / 60) + '.'));

@@ -10,6 +10,22 @@ ENGINE_VERSION=os.environ.get('ENGINE_VERSION','v2')   # one-line switch: 'v1' =
 def _load_engine(v): return importlib.import_module('flood_engine' if v=='v1' else 'flood_engine_v2')
 fe=_load_engine(ENGINE_VERSION)
 _CALJ=json.load(open(f'{fe.ROOT}/model/calibration.json')); DESERT_THR=float((_CALJ.get('selected') or _CALJ).get('alert_thr') or 0.3)
+def north_alert_thr():
+    """Published north/center thresholds per sub-region (site/data/config.json north_alert_thr). 0.3 = legacy fallback."""
+    try:
+        import nondesert as _nd
+        return dict(center=_nd.ALERT_THR['center'],ne=_nd.ALERT_THR['ne'])
+    except Exception:
+        return dict(center=0.3,ne=0.3)
+def _north_thr(a):
+    """Alert threshold for a north/center alert record: its published `thr`, else the sub-region value, else 0.3."""
+    try:
+        t=a.get('thr')
+        if isinstance(t,(int,float)) and 0.05<=float(t)<=0.9: return float(t)
+        v=north_alert_thr().get('ne' if a.get('sub')=='ne' else 'center')
+        return float(v) if isinstance(v,(int,float)) else 0.3
+    except Exception:
+        return 0.3
 ROOT=fe.ROOT; SITE=f'{ROOT}/site/data'; os.makedirs(SITE,exist_ok=True); os.makedirs(f'{ROOT}/state',exist_ok=True)
 def _publish_output(ok, reason=None):
     '''Tell the Actions workflow whether to deploy. On failure, do not write site files.'''
@@ -138,7 +154,7 @@ def _main():
         for b in info['basins'].values():
             if not b['alert']: continue
             A.append(dict(point='ND'+b['sid'], name=b['name'], nahal=b['name'], region='north_center',
-                prob=b['p'], eta_first_wave=None, hours_until_first_wave=None,
+                prob=b['p'], sub=b['sub'], thr=b['thr'], eta_first_wave=None, hours_until_first_wave=None,
                 rain_summary=dict(basin_mean_mm=b['rain']), confidence='low', estimate=True, source='nondesert_flow'))
         jsave(f'{SITE}/alerts_latest.json', out, 1)
         nd_dt=time.time()-t_nd
@@ -165,8 +181,8 @@ def _main():
     jsave(f'{SITE}/viewpoints.json',V)
     dates=sorted(os.path.basename(p)[5:15] for p in glob.glob(f'{SITE}/risk_20*.geojson'))
     pub=vapid_public()
-    jsave(f'{SITE}/config.json',dict(vapid_public=pub,risk_dates=dates,live=out['issued'],subscribe_url=os.environ.get('SUBSCRIBE_URL',''),now=dt.datetime.now(dt.timezone.utc).isoformat(),nd_geom_version='v3e',desert_geom_version='v8p',desert_alert_thr=DESERT_THR,desert_source=dr_st),1)
-    nal=sum(a['prob']>=(0.3 if a.get('region')=='north_center' else DESERT_THR) for a in A); print(f'alerts: {len(A)} points, {nal} with prob>={DESERT_THR} (engine {fe.__name__}); risk: {n} basins scored; vapid_public={"secret" if os.environ.get("VAPID_PUBLIC_KEY","").strip() else ("file" if pub else "missing")}; {time.time()-t0:.0f}s')
+    jsave(f'{SITE}/config.json',dict(vapid_public=pub,risk_dates=dates,live=out['issued'],subscribe_url=os.environ.get('SUBSCRIBE_URL',''),now=dt.datetime.now(dt.timezone.utc).isoformat(),nd_geom_version='v3e',desert_geom_version='v8p',desert_alert_thr=DESERT_THR,north_alert_thr=north_alert_thr(),desert_source=dr_st),1)
+    nal=sum(a['prob']>=(_north_thr(a) if a.get('region')=='north_center' else DESERT_THR) for a in A); print(f'alerts: {len(A)} points, {nal} over their region threshold (desert {DESERT_THR}, north/center {north_alert_thr()}) (engine {fe.__name__}); risk: {n} basins scored; vapid_public={"secret" if os.environ.get("VAPID_PUBLIC_KEY","").strip() else ("file" if pub else "missing")}; {time.time()-t0:.0f}s')
     notify(A,g,now); _publish_output(True); return 0
 # Same 60 m cap as site/tap_basin.js NORTH_RESNAP_M / snapToleranceMeters. No zoom on the server.
 NORTH_SNAP_M=60
@@ -371,13 +387,13 @@ def notify(A,g=None,now=None):
             pts=set(s['points']); st={norm(x) for x in s['streams']}; thr0=s['threshold']
             for a in A:
                 via=a.get('point') in pts or norm(a.get('nahal')) in st
-                thr=thr0 if thr0 is not None else (0.3 if a.get('region')=='north_center' else DESERT_THR)
+                thr=thr0 if thr0 is not None else (_north_thr(a) if a.get('region')=='north_center' else DESERT_THR)
                 if not via or not isinstance(a.get('prob'),(int,float)) or a['prob']<thr: continue
                 n+=_push_one(s,a,key,sent,dead)
             for c in s.get('custom') or []:
                 if g is None or now is None: break
                 ca=fe.custom_point_alert(g,now,c)
-                cthr=thr0 if thr0 is not None else (0.3 if c.get('region')=='north_center' else DESERT_THR)
+                cthr=thr0 if thr0 is not None else (_north_thr(ca) if c.get('region')=='north_center' else DESERT_THR)
                 if not ca or not isinstance(ca.get('prob'),(int,float)) or ca['prob']<cthr: continue
                 n+=_push_one(s,ca,key,sent,dead)
     finally:
