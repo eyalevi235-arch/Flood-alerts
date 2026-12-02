@@ -24,11 +24,22 @@ MIN_TT_MATCH = 0.99      # travel times (tp/tm, rain independent) must equal thi
 ALLOW = {
     'root': {'schema', 'issued_utc', 'engine_sha', 'engine', 'source', 'radar_latest_frame_utc', 'radar_hours_used',
              'bias', 'thr', 'desert_seg', 'nondesert_seg', 'desert_basins', 'nondesert_basins', 'alerts',
-             'desert_geom', 'nd_geom', 'forecast_age_h', 'engine_issued_utc'},
-    'desert_seg': {'v', 't0', 'issued', 'p', 'lead', 'em', 'tp', 'tm'},
-    'desert_basins': {'sid', 'risk', 'rcov'},
+             'desert_geom', 'nd_geom', 'forecast_age_h', 'engine_issued_utc', 'desert_model'},
+    'desert_seg': {'v', 't0', 'issued', 'p', 'lead', 'em', 'tp', 'tm', 'p_base', 'dm'},
+    'desert_basins': {'sid', 'risk', 'rcov', 'risk_base'},
+    'desert_model': {'v', 'on', 'reason', 'variant', 'segments_covered', 'segments_flagged', 'basins_with_signal'},
 }
 FORBID = re.compile(r'rain|_mm|mm_|^mm$|max24|r24|gauge|station|dbz|precip|grid', re.I)
+
+
+MODEL_MODES = ('on', 'off')
+
+
+def model_mode():
+    """DESERT_MODEL_MODE: on (default) = use the VM's radar-model decision (variant B) for radar-covered desert basins;
+    off = use the VM's own p_base/risk_base (ICON + engine, before the radar model) everywhere. Kill switch on the Action side."""
+    m = (os.environ.get('DESERT_MODEL_MODE') or 'on').strip().lower()
+    return m if m in MODEL_MODES else 'off'
 
 
 def mode():
@@ -101,6 +112,8 @@ def validate(J, compact, seg_ids, desert_basin_sids, thr, now=None):
     _keys(J, ALLOW['root'], 'root', err)
     for s in ('desert_seg', 'desert_basins'):
         _keys(J[s], ALLOW[s], s, err)
+    if 'desert_model' in J:
+        _keys(J['desert_model'], ALLOW['desert_model'], 'desert_model', err)
     if err:
         return False, 'schema', '; '.join(err[:4])
     if J.get('source') != 'radar' or J.get('engine') not in (None, 'flood_engine'):
@@ -127,6 +140,14 @@ def validate(J, compact, seg_ids, desert_basin_sids, thr, now=None):
     except (KeyError, TypeError):
         return False, 'schema', 'arrays missing'
     ok_ids = set(seg_ids)
+    if 'p_base' in ds or 'dm' in ds:
+        if not isinstance(ds.get('p_base'), list) or len(ds['p_base']) != n or not isinstance(ds.get('dm'), list) or len(ds['dm']) != n:
+            return False, 'geometry', 'desert_seg.p_base/dm length'
+        if any(x is not None and not _num(x, 0, 1) for x in ds['p_base']) or any(x not in (None, 0, 1) or isinstance(x, bool) for x in ds['dm']):
+            return False, 'values', 'desert_seg.p_base/dm'
+        if not isinstance(db.get('risk_base'), list) or len(db['risk_base']) != len(db['sid']) \
+                or any(x is not None and not _num(x, 0, 1) for x in db['risk_base']):
+            return False, 'values', 'desert_basins.risk_base'
     nn = unknown = common = same = 0
     for i in range(n):
         p = ds['p'][i]
@@ -163,12 +184,25 @@ def validate(J, compact, seg_ids, desert_basin_sids, thr, now=None):
     return True, 'ok', dict(issue_age_min=round(ia, 1), frame_age_min=round(fa, 1), segments=nn, basins=nb)
 
 
+def promoted(J):
+    """True when the VM file carries the radar-model decision (variant B) and it is switched on there."""
+    m = J.get('desert_model')
+    return isinstance(m, dict) and m.get('on') is True and isinstance((J.get('desert_seg') or {}).get('dm'), list)
+
+
+def use_model(J):
+    """Radar-model decision applies when the VM has it on AND DESERT_MODEL_MODE != off. Otherwise p_base/risk_base (the VM's
+    ICON+engine values before the model) are used, so the Action-side switch reverts to ICON-only without touching the VM."""
+    return promoted(J) and model_mode() == 'on'
+
+
 def apply_segments(compact, J, seg_ids):
     """Copy p/lead/em/tp/tm of every segment the VM scored (and that exists here) into this run's compact segment_risk dict
     (in place). Segments the VM left empty keep this run's ICON value; ids unknown here are skipped."""
     ds = J['desert_seg']
     ok_ids = set(seg_ids)
-    for i, p in enumerate(ds['p']):
+    pv = ds['p'] if (use_model(J) or 'p_base' not in ds) else ds['p_base']
+    for i, p in enumerate(pv):
         if p is None or i not in ok_ids:
             continue
         compact['p'][i] = round(float(p), 3)
@@ -182,7 +216,9 @@ def apply_basins(R, J, compact, outlet_seg):
     """Desert basin fill from the VM. Fill = max(VM basin risk, soft-gated risk at the basin's outlet segment): the VM's engine
     copy may still hold the old hard 5 mm gate (0 where the basin saw < 5 mm), the outlet segment carries the soft-gated value
     of the same model on the same cells. Returns the number of basins updated (R is changed in place)."""
-    vm = {str(s): r for s, r in zip(J['desert_basins']['sid'], J['desert_basins']['risk']) if r is not None}
+    db = J['desert_basins']
+    rk = db['risk'] if (use_model(J) or 'risk_base' not in db) else db['risk_base']
+    vm = {str(s): r for s, r in zip(db['sid'], rk) if r is not None}
     n = 0
     for f in R.get('features') or []:
         q = f.get('properties') or {}
@@ -211,6 +247,27 @@ def _int_or_none(v):
         return None
 
 
+def align_alerts(A, seg_of, dm, thr):
+    """Make desert viewpoint alerts (point model, ICON) agree with the promoted line decision. A: alert dicts (in place);
+    seg_of: {viewpoint id: desert segment id}; dm: desert_seg.dm (1 flagged, 0 covered but not flagged, None not covered).
+    Flagged -> prob at least 0.09 (>= thr); covered but not flagged -> prob capped at 0.08 (< thr). Others untouched. Returns #changed."""
+    n = 0
+    for a in A:
+        if not isinstance(a, dict) or a.get('region') == 'north_center':
+            continue
+        sid = seg_of.get(a.get('point'))
+        if sid is None or not isinstance(sid, int) or not (0 <= sid < len(dm)) or dm[sid] is None:
+            continue
+        pr = a.get('prob')
+        if not isinstance(pr, (int, float)) or isinstance(pr, bool):
+            continue
+        if dm[sid] == 1 and pr < thr:
+            a['prob'] = 0.09; n += 1
+        elif dm[sid] == 0 and pr >= thr:
+            a['prob'] = 0.08; n += 1
+    return n
+
+
 def status(mode_, reason, detail=None, J=None):
     d = dict(mode=mode_, source='icon+radar' if reason == 'ok' and mode_ == 'on' else 'icon', reason=reason)
     if isinstance(detail, dict):
@@ -219,4 +276,5 @@ def status(mode_, reason, detail=None, J=None):
         d['detail'] = str(detail)[:120]
     if isinstance(J, dict) and reason == 'ok':
         d['radar_issued_utc'] = J.get('issued_utc'); d['radar_frame_utc'] = J.get('radar_latest_frame_utc')
+        d['model'] = 'radar_lr_b' if use_model(J) and mode_ == 'on' else 'icon'
     return d
