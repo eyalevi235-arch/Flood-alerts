@@ -17,4 +17,6 @@ jobs:
       - name: Published viewpoints stay near their named stream
         run: python tools/check_viewpoint_stream_distance.py
       - name: public_viewpoint strips hydro fields
-        run: python -m unittest engine/test_public_viewpoint.py
+        run: |
+          python -m pip install pandas
+          PYTHONPATH=engine python -m unittest engine/test_public_viewpoint.py
