@@ -25,6 +25,7 @@ site/                          static PWA (Hebrew RTL; map / points / alerts / s
   index.html app.js sw.js manifest.json icons vendor/leaflet.*   (Leaflet served locally; tiles from tile.openstreetmap.org)
   data/streams.geojson basins.geojson risk_YYYY-MM-DD.geojson alerts_demo.json   static layers
   data/alerts_latest.json risk_live.geojson viewpoints.json config.json         written hourly by run_job.py (sample copies included)
+  data/segment_radar.json  optional public booleans only (radar-backed rain yes/no/null per segment). Copied by tools/fetch_segment_radar.py from the radar-live branch if valid; never contains rain amounts or the IMS grid.
 tools/precompute_catchments.py how data/catchments.json was built (needs the DEM/CN rasters which stay off the repo; reference only)
 tools/subscriptions_apps_script.gs  free subscription endpoint (see §4)
 reference/                     original box code (FastAPI server, alert_engine, routing, travel_time, grid_features, live_risk) for reference only

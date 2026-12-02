@@ -102,6 +102,15 @@ fieldset{border:1px solid #ccd;border-radius:8px;margin:8px 0;padding:8px}
  .has-acc{padding-top:16px}
  .tap-acc{font-size:8px;padding:2px 5px}
 }
+
+.tap-radar{display:flex;align-items:center;gap:5px;margin:0 0 6px;color:#0a6b63;font-size:11px;font-weight:700;line-height:1.2}
+.tap-radar-svg{display:block;width:14px;height:14px;flex:none}
+.tap-radar-svg svg{display:block;width:14px;height:14px;stroke:#0a6b63;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.leaflet-overlay-pane .radar-glow{filter:drop-shadow(0 0 3px #00d4c4) drop-shadow(0 0 7px rgba(0,127,117,.65))}
+@media (max-width:480px){
+ .tap-radar{font-size:10px;margin:0 0 5px}
+ .tap-radar-svg,.tap-radar-svg svg{width:13px;height:13px}
+}
 .leaflet-popup-content .btn.alt{display:block;width:100%;white-space:normal;text-align:right}
 .leaflet-popup-pane{z-index:850}
 .leaflet-control-attribution{font-size:11px;line-height:1.35;max-width:calc(100vw - 28px);background:#fffe;z-index:800}

@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const SRC=new URLSearchParams(location.search).get('src')==='demo'?'demo':'live';
 let UID=localStorage.uid;
 if(!/^u[a-z0-9]{6,20}$/.test(UID||'')){UID='u'+Math.random().toString(36).slice(2,10);localStorage.uid=UID;}
-let CFG,PREFS=loadPrefs(),VPS=[],map,riskL,streamL,vpL,baseL,borderL,jordanCtxL;
+let CFG,PREFS=loadPrefs(),VPS=[],map,riskL,streamL,vpL,baseL,borderL,jordanCtxL,radarGlowL=null,desertGj=null,desertRisk=null;
 const BASEMAPS={
  topo:{url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',attr:'© Esri — Esri, DeLorme, NAVTEQ, TomTom, Intermap, iPC, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), GIS User Community',maxZoom:18,maxNativeZoom:16},
  sat:{url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',attr:'© Esri — Esri, Maxar, Earthstar Geographics, GIS User Community',maxZoom:18,maxNativeZoom:17}
@@ -102,6 +102,7 @@ function raiseOverlays(){
  if(jordanCtxL)jordanCtxL.bringToFront();
  if(streamL)streamL.bringToFront();
  if(northL)northL.bringToFront();
+ if(radarGlowL)radarGlowL.bringToFront();
  if(vpL)vpL.eachLayer(l=>{if(l.bringToFront)l.bringToFront();});
  if(typeof myLayer!=='undefined'&&myLayer)myLayer.eachLayer(l=>{if(l.bringToFront)l.bringToFront();});
 }
@@ -111,6 +112,85 @@ function applyBasinsVisibility(){
  else if(map.hasLayer(riskL))map.removeLayer(riskL);
  raiseOverlays();
 }
+
+// Radar-backed flag (public booleans only). Missing/invalid file -> no badge, no glow.
+const RADAR_FLAG_URLS=['data/segment_radar.json','https://raw.githubusercontent.com/eyalevi235-arch/Flood-alerts/radar-live/radar_live/segment_radar.json'];
+function parseSegmentRadar(J){
+ if(!J||typeof J!=='object')return null;
+ if(J.schema!==1||(J.ok!==true&&J.ok!==false))return null;
+ if(!Array.isArray(J.desert)||!Array.isArray(J.nondesert))return null;
+ const bad=Object.keys(J).some(k=>/rain|_mm|mm_|radar_mm|dbz|precip|threshold/i.test(k));
+ if(bad)return null;
+ const okArr=a=>a.every(x=>x===true||x===false||x===null);
+ if(!okArr(J.desert)||!okArr(J.nondesert))return null;
+ return {ok:J.ok===true,desert:J.desert,nondesert:J.nondesert};
+}
+function loadSegmentRadar(){
+ if(window._radarFlagsP)return window._radarFlagsP;
+ window._radarFlagsP=(async function(){
+  for(const url of RADAR_FLAG_URLS){
+   try{
+    const r=await fetch(url,{cache:'no-cache'});
+    if(!r.ok)continue;
+    const parsed=parseSegmentRadar(await r.json());
+    if(parsed){window._radarFlags=parsed;return parsed;}
+   }catch(e){}
+  }
+  window._radarFlags=null;
+  return null;
+ })();
+ return window._radarFlagsP;
+}
+function radarFlagAt(flags,region,seg){
+ if(!flags||flags.ok===false||seg==null||!isFinite(Number(seg)))return false;
+ const arr=(region==='north'||region==='north_center')?flags.nondesert:flags.desert;
+ return !!(arr&&arr[Number(seg)]===true);
+}
+function radarGlowEligible(f,region){
+ const pr=f.properties||{};
+ if(region==='north'){
+  if(typeof ndHidden==='function'&&ndHidden(pr))return false;
+  if((typeof ndPerennial==='function'&&(ndPerennial(pr)||pr._srcPer))&&typeof perOn==='function'&&!perOn())return false;
+  const a=Number(pr.a)||0,z=map?map.getZoom():10;
+  if(z<=7&&a<80)return false;
+  if(z<=8&&a<30)return false;
+  if(z<=9&&a<8)return false;
+ }
+ const id=Number(Number(pr.ext)===1?pr.src_seg:pr.id);
+ if(!radarFlagAt(window._radarFlags,region,id))return false;
+ const probs=region==='north'?(northL&&northL._probs):(desertRisk&&desertRisk.p);
+ const p=(probs&&Number.isFinite(Number(probs[id])))?Number(probs[id]):0;
+ const key=region==='north'?'north_center':'desert';
+ return typeof thrFor==='function'?p>=thrFor({region:key}):p>=0.086;
+}
+function addRadarAttribution(){
+ if(!map||!map.attributionControl||map.attributionControl._radar)return;
+ map.attributionControl._radar=1;
+ map.attributionControl.addAttribution('סימון מכ״ם מבוסס על מדידות השירות המטאורולוגי; השירות המטאורולוגי אינו אחראי לתוצרים');
+}
+function applyRadarGlow(){
+ if(!map)return;
+ if(radarGlowL){map.removeLayer(radarGlowL);radarGlowL=null;}
+ const flags=window._radarFlags;
+ if(!flags||flags.ok===false)return;
+ const parts=[];
+ function add(gj,region){
+  if(!gj||!Array.isArray(gj.features))return;
+  const features=gj.features.filter(f=>radarGlowEligible(f,region));
+  if(!features.length)return;
+  const fc={type:'FeatureCollection',features};
+  const casing=L.geoJSON(fc,{interactive:false,className:'radar-glow',style:()=>({color:'#007a73',weight:8,opacity:.4,lineCap:'round',lineJoin:'round'})});
+  const core=L.geoJSON(fc,{interactive:false,className:'radar-glow',style:()=>({color:'#00d4c4',weight:3.2,opacity:.95,lineCap:'round',lineJoin:'round'})});
+  parts.push(casing,core);
+ }
+ add(desertGj,'desert');
+ if(typeof northOn==='function'&&northOn()&&northL&&northL.toGeoJSON)add(northL.toGeoJSON(),'north');
+ if(!parts.length)return;
+ radarGlowL=L.featureGroup(parts).addTo(map);
+ addRadarAttribution();
+ raiseOverlays();
+}
+
 async function loadNorth(){
  if(!map)return;
  const gen=++northGen;
@@ -127,6 +207,7 @@ async function loadNorth(){
  northL=L.geoJSON(gj,{interactive:false,style:northStyle}).addTo(map);
  northL._probs=probs;
  northL.setStyle(northStyle);
+ applyRadarGlow();
  raiseOverlays();
 }
 // Israel land border (Natural Earth, public domain; Arava stretch from OSM, ODbL – tools/splice_osm_arava_border.py): bold yellow on a thin dark casing. Above basins, below streams/points/popups.
@@ -211,14 +292,14 @@ async function init(){
  L.control.zoom({position:'bottomleft'}).addTo(map);
  L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
  addNameAttribution(map);
- map.on('zoomend',()=>{if(northL)northL.setStyle(northStyle);applySmall();});
+ map.on('zoomend',()=>{if(northL)northL.setStyle(northStyle);applySmall();applyRadarGlow();});
  let savedBase='topo';
  try{savedBase=localStorage.basemap||'topo';}catch(e){}
  setMainBase(savedBase);
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
- $('#per').onchange=()=>{loadRisk();if(northL)northL.setStyle(northStyle);};
- Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null)]).then(([g,x,sr])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[]),interactive:false}).addTo(map)});
+ $('#per').onchange=()=>{loadRisk();if(northL)northL.setStyle(northStyle);applyRadarGlow();};
+ Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));desertGj=g;desertRisk=sr;if(flags)window._radarFlags=flags;streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[]),interactive:false}).addTo(map);applyRadarGlow();raiseOverlays();});
  const north=$('#north');
  if(north){
   if(localStorage.north_layer==='0')north.checked=false;
