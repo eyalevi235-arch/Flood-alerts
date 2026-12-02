@@ -23,6 +23,7 @@
  wire('legend',q('#legend'),'🎨','הצג את המקרא');
  wire('legal',q('#legal'),'ⓘ','הצג את הבהרת השימוש');
  wire('hot',q('#hot'),'🔴','הצג נחלים מעל 70%');
+ wire('eta',q('#eta'),'⏱','הצג זמני הגעה');
  wire('snap',q('#snap-hint'),'ⓘ הצמדה','הצג הסבר הצמדה',{inline:true});
  wire('ims',q('#ims-credit'),'ⓘ','הצג את קרדיט השירות המטאורולוגי',{chipHost:q('header')});
  document.body.classList.add('ui-ready');

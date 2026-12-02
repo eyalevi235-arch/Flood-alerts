@@ -1,0 +1,6 @@
+# Approved "flowing now" rows only. Add a row after Eyal approves a report.
+# Never copy reporter names, private-group links, message text, or rain amounts.
+# Times are Asia/Jerusalem (or ISO-8601 with an offset). `until` is optional (default: since + 6 hours).
+# `approved` must be 1 (or yes/true). Unapproved rows, and every extra column, are ignored.
+# User reports on the site go to a private sheet and are never published automatically.
+viewpoint_id,segment_id,since,until,approved

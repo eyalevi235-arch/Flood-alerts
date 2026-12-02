@@ -554,7 +554,13 @@ function appendAccuracyBadge(root, data, hit) {
 function fillSegment(root, hit, data, tol) {
   var risk = segRisk(data, hit.seg, hit.region);
   root.appendChild(iconRow(hit, risk));
-  appendRadarMark(root, data, hit);
+  var weakHere = typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg);
+  // Do not show "גשם נמדד במכ״ם" together with the weak-monitoring flag on the same segment.
+  if(!weakHere) appendRadarMark(root, data, hit);
+  if(typeof FlowStatus!=='undefined'&&FlowStatus.flowingAtSeg){
+    var fl=FlowStatus.flowingAtSeg(hit.seg);
+    if(fl&&FlowStatus.appendFlowingTag)FlowStatus.appendFlowingTag(root,fl);
+  }
   appendAccuracyBadge(root, data, hit);
   root.appendChild(el('b', null, hit.name));
   if (hit.ext) root.appendChild(el('div', null, hit.extNote || 'הערכה לפי התחנה במעלה'));
@@ -579,11 +585,22 @@ function fillSegment(root, hit, data, tol) {
     if (atAlertThr(prob, hit.region === 'north' ? 'north_center' : 'desert', risk.sub)) appendDuration(root, segDuration(data, hit.seg, hit.region));
     if (prob >= 0.05 && risk.when) {
       var until = risk.lead != null ? risk.lead : (risk.when.getTime() - Date.now()) / 3600000;
-      var when = until < 0 ? 'לפי ההערכה הגל כבר אמור היה להגיע או לעבור.' : ('הגל הראשון משוער בסביבות ' + ilClock(risk.when) + ' (' + fmtHours(Math.max(0, until)) + ').');
-      root.appendChild(el('div', 'muted', when + ' זה זמן ההגעה לנקודה הזו, לא למוצא האגן.'));
+      var flowingHere = typeof FlowStatus!=='undefined'&&FlowStatus.flowingAtSeg&&FlowStatus.flowingAtSeg(hit.seg);
+      if (!flowingHere && typeof FlowStatus!=='undefined'&&FlowStatus.arrivalForSegment) {
+        var info = FlowStatus.arrivalForSegment(hit.seg, risk.when, until);
+        var etaTxt = FlowStatus.arrivalText(info);
+        if (etaTxt) root.appendChild(el('div', 'eta-line eta-' + (FlowStatus.arrivalKind(info)||'soon'), etaTxt + '. זה זמן ההגעה לנקודה הזו, לא למוצא האגן.'));
+        else root.appendChild(el('div', 'muted', 'זה זמן ההגעה לנקודה הזו, לא למוצא האגן.'));
+      } else if (!flowingHere) {
+        var when = until < 0 ? 'לפי ההערכה הגל כבר אמור היה להגיע או לעבור.' : ('צפוי לזרום ' + (until < 1 ? 'בעוד פחות משעה' : ('בעוד ~' + (Math.round(until*10)/10) + ' שעות')) + ' (' + ilClock(risk.when) + ').');
+        root.appendChild(el('div', 'muted', when + ' זה זמן ההגעה לנקודה הזו, לא למוצא האגן.'));
+      }
     } else {
       root.appendChild(el('div', 'muted', 'אין כרגע סיכוי ממשי לגל בנקודה הזו.'));
     }
+  }
+  if (typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg)&&FlowStatus.appendWeakTag) {
+    FlowStatus.appendWeakTag(root);
   }
   var regionKey = hit.region === 'north' ? 'north_center' : '';
   var saved = loadMyPoints().some(function (x) { return parseInt(x.seg, 10) === hit.seg && (x.region || '') === regionKey; });

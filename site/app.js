@@ -334,6 +334,7 @@ async function init(){
  {const nt=CFG.north_alert_thr;if(nt&&typeof nt==='object'){const c=num(nt.center),e=num(nt.ne);if(c!=null&&c>=0.05&&c<=0.9&&e!=null&&e>=0.05&&e<=0.9)NORTH_THR={center:c,ne:e};}}
  {const dt=num(CFG.desert_alert_thr);if(dt!=null&&dt>=0.05&&dt<=0.9)DESERT_THR=dt;try{OWN_THR=JSON.parse(localStorage.prefs||'{}').threshold!=null;}catch(e){}}
  map=L.map('map',{zoomControl:false,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120,scrollWheelZoom:true,attributionControl:false}).setView([30.9,35.0],8);
+ if(typeof FlowStatus!=='undefined'&&FlowStatus.attach)FlowStatus.attach(map,function(){return VPS;});
  L.control.zoom({position:'bottomleft'}).addTo(map);
  addLocateControl();
  L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
@@ -360,10 +361,12 @@ async function init(){
  await loadRisk();
  loadBorder();
  loadJordanContext();
+ if(typeof FlowStatus!=='undefined'&&FlowStatus.load)await FlowStatus.load(CFG);
  VPS=await jget('data/viewpoints.json',[]);
  if(!Array.isArray(VPS))VPS=[];
  if(SRC==='demo'){const A=await allAlerts();const m={};(A.alerts||[]).forEach(a=>{if(a&&a.point)m[a.point]=a;});VPS.forEach(v=>{if(m[v.id])v.current=m[v.id];});}
  drawVP();renderPoints();renderSet();
+ if(typeof FlowStatus!=='undefined'&&FlowStatus.renderEtaList)FlowStatus.renderEtaList(VPS);
  $('#q').oninput=renderPoints;
  $('#hdr').textContent='עודכן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
  const hash=location.hash.slice(1);if(PAGES.includes(hash))show(hash);
@@ -393,10 +396,14 @@ function riskPopup(p){
 }
 function drawVP(){
  if(vpL)map.removeLayer(vpL);
+ if(typeof FlowStatus!=='undefined'&&FlowStatus.clearVpMarks)FlowStatus.clearVpMarks();
  vpL=L.layerGroup(VPS.filter(v=>finiteCoord(v.lat,v.lon)).map(v=>{
   const c=finiteCoord(v.lat,v.lon);
-  const mk=L.circleMarker(c,{radius:7,color:'#fff',weight:2,fillColor:v.current&&num(v.current.prob)>=thrFor(v.current)?'#c0392b':'#1e88e5',fillOpacity:1}).bindPopup(()=>cardEl(v,true));
+  const flowing=typeof FlowStatus!=='undefined'&&FlowStatus.flowingAtVp&&FlowStatus.flowingAtVp(v.id);
+  const fill=(typeof FlowStatus!=='undefined'&&FlowStatus.markerFill)?FlowStatus.markerFill(v):(v.current&&num(v.current.prob)>=thrFor(v.current)?'#c0392b':'#1e88e5');
+  const mk=L.circleMarker(c,{radius:flowing?8:7,color:flowing?'#064': '#fff',weight:flowing?3:2,fillColor:fill,fillOpacity:1,className:flowing?'vp-flowing':''}).bindPopup(()=>cardEl(v,true));
   mk.on('click',ev=>{if(ev.originalEvent)ev.originalEvent.__vp=1;});
+  if(typeof FlowStatus!=='undefined'&&FlowStatus.setVpMark)FlowStatus.setVpMark(v.id,mk);
   return mk;
  })).addTo(map);
 }
@@ -420,10 +427,17 @@ function cardEl(v,short){
  const prob=num(c.prob);
  const p1=el('p');
  p1.appendChild(el('b',null,'סיכוי כעת: '));
- p1.appendChild(document.createTextNode((prob!=null?Math.round(prob*100)+'%':'—')+' · '));
- p1.appendChild(el('b',null,'גל ראשון: '));
- p1.appendChild(document.createTextNode(fmtH(num(c.hours_until_first_wave))+(c.eta_first_wave?' ('+txt(c.eta_first_wave)+')':'')));
+ p1.appendChild(document.createTextNode(prob!=null?Math.round(prob*100)+'%':'—'));
  root.appendChild(p1);
+ const FS=typeof FlowStatus!=='undefined'?FlowStatus:null;
+ const flowing=FS&&FS.flowingAtVp?FS.flowingAtVp(v.id):null;
+ if(flowing&&FS.appendFlowingTag)FS.appendFlowingTag(root,flowing);
+ else if(FS&&FS.appendArrivalLine)FS.appendArrivalLine(root,FS.arrivalForViewpoint(v));
+ else {
+  const pEta=el('p');
+  pEta.appendChild(document.createTextNode(fmtH(num(c.hours_until_first_wave))+(c.eta_first_wave?' ('+txt(c.eta_first_wave)+')':'')));
+  root.appendChild(pEta);
+ }
  root.appendChild(el('p',null,'איך מגיעים: '+txt(v.access,'—')));
  if(v.safety)root.appendChild(el('p','muted','⚠️ '+txt(v.safety)));
  const links=navLinks(v.lat,v.lon);
@@ -432,6 +446,7 @@ function cardEl(v,short){
   links.forEach((pair,i)=>{if(i)line.appendChild(document.createTextNode(' · '));line.appendChild(extLink(pair[0],pair[1]));});
   root.appendChild(line);
  }
+ if(FS&&FS.weakAtVp&&FS.weakAtVp(v.id)&&FS.appendWeakTag)FS.appendWeakTag(root);
  if(!short){
   if(fw.length){
    const det=el('details');det.appendChild(el('summary',null,'זמני גל ראשון היסטוריים ('+fw.length+')'));
@@ -516,11 +531,18 @@ async function loadAlerts(){
  for(const a of mine){
   const prob=num(a.prob)||0;const cls=a.alert?(prob>=.5?'hi':'mid'):'';
   const card=el('div','card al'+(cls?' '+cls:''));
-  const title=a.alert?`סיכוי גבוה לשיטפון ב${txt(a.nahal)}, הגל צפוי להגיע לנקודה "${txt(a.name)}" בעוד ${fmtH(num(a.hours_until_first_wave))}`:`${txt(a.name)} – אין התראה`;
+  const FS=typeof FlowStatus!=='undefined'?FlowStatus:null;
+  const flowing=FS&&FS.flowingAtVp?FS.flowingAtVp(a.point):null;
+  const info=FS&&FS.arrivalForViewpoint?FS.arrivalForViewpoint({id:a.point,current:a}):null;
+  const etaTxt=FS&&FS.arrivalText?FS.arrivalText(info):'';
+  const title=a.alert?`סיכוי גבוה לשיטפון ב${txt(a.nahal)} בנקודה "${txt(a.name)}"`:`${txt(a.name)} – אין התראה`;
   card.appendChild(el('h3',null,title));
   if(a.via==='stream'&&a.stream)card.appendChild(el('div','muted','במעקב דרך: '+txt(a.stream)));
+  if(flowing&&FS.appendFlowingTag)FS.appendFlowingTag(card,flowing);
   card.appendChild(el('div',null,'סיכוי: '+Math.round(prob*100)+'% (סף '+Math.round(thrFor(a)*100)+'%) · ודאות: '+(conf[a.confidence]||'—')));
-  card.appendChild(el('div',null,'גל ראשון: '+txt(a.eta_first_wave,'—')+' · שיא: '+txt(a.eta_peak,'—')));
+  if(!flowing&&etaTxt)card.appendChild(el('div','eta-line',etaTxt));
+  else if(!flowing) card.appendChild(el('div',null,'גל ראשון: '+txt(a.eta_first_wave,'—')+' · שיא: '+txt(a.eta_peak,'—')));
+  else if(a.eta_peak) card.appendChild(el('div','muted','שיא: '+txt(a.eta_peak)));
   host.appendChild(card);
  }
  if(typeof appendMyPointAlerts==='function') await appendMyPointAlerts(host);
