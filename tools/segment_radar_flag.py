@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """Build a public per-segment radar-backed flag from the internal IMS radar grid.
 
-The output is a boolean/null array only (True = significant measured 6h radar rain
+The output is a boolean/null array only (True = significant measured radar rain
 over the segment's upstream cells). Rain amounts, per-cell mm, and the numeric
-threshold never appear in the written JSON.
+thresholds never appear in the written JSON.
 
 This does not change model probabilities, the 0.086 threshold, calibration, or alerts.
 The grid file (radar_rain_grid.json.gz) stays internal and must not be copied to the
 repo or the public site.
 
-Flag rule (same 6h / coverage idea as the icon_radar6h shadow, applied per segment):
+Flag rule (same freshness/coverage idea as the icon_radar6h shadow, applied per segment):
   True  – grid is fresh, 6 consecutive hourly bins with coverage sum >= 4.5,
-          segment coverage (weight of valid cells) >= 0.5, and the area-weighted
-          6h radar total is at or above the internal threshold (10 mm).
-  False – same freshness/coverage, but the 6h total is below the threshold.
+          segment coverage (weight of valid cells) >= 0.5, and EITHER the
+          area-weighted 6h radar total is at or above the internal 6h threshold
+          OR the last-hour intensity (max of the latest bin and the previous
+          complete bin, so a short burst is caught at the next update even if
+          the current hour is still partial) is at or above the internal 1h
+          threshold. Thresholds stay in this file only.
+  False – same freshness/coverage, but both the 6h total and the last-hour
+          intensity are below their thresholds.
   null  – segment has no cells, or valid-cell weight is below 0.5.
   If the grid is missing, stale, or gappy, ok=false and both arrays are all null.
 
@@ -35,6 +40,9 @@ MAX_FRAME_AGE_MIN = 45
 MIN_VALID_W = 0.5
 # Internal only — never written to the public JSON.
 _THR_R6_MM = 10.0
+# Short heavy burst: last-hour catchment radar (mm in ~1 h). Below the 6h total
+# so a compact cell is flagged at the next cycle, without waiting to accumulate.
+_THR_R1_MM = 5.0
 
 ALLOW = {'schema', 'issued_utc', 'radar_latest_frame_utc', 'ok', 'reason', 'desert', 'nondesert'}
 FORBID = re.compile(r'rain|_mm|mm_|max24|r24|gauge|station|radar_mm|dbz|precip|threshold', re.I)
@@ -106,7 +114,7 @@ def _load_segments(path):
     return out
 
 
-def _flags_for(segs, vpos, r6, n_index):
+def _flags_for(segs, vpos, r6, r1, n_index):
     """Return a list of True/False/None of length n_index, no numeric rain."""
     flags = [None] * n_index
     if r6 is None:
@@ -127,56 +135,61 @@ def _flags_for(segs, vpos, r6, n_index):
             continue
         kk = np.array([k for k in ks if k is not None], int)
         ww = w[ok] / w[ok].sum()
-        # Area-weighted 6h total; used only to compare to the internal threshold.
-        total = float((r6[kk] * ww).sum())
-        flags[sid] = bool(total >= _THR_R6_MM)
+        # Area-weighted totals; used only to compare to internal thresholds.
+        total6 = float((r6[kk] * ww).sum())
+        last1 = float((r1[kk] * ww).sum()) if r1 is not None else 0.0
+        flags[sid] = bool(total6 >= _THR_R6_MM or last1 >= _THR_R1_MM)
     return flags
 
 
 def inspect_grid(G, now):
-    """Return (ok, reason, r6, vpos, latest_frame, issued) without exposing rain values."""
+    """Return (ok, reason, r6, r1, vpos, latest_frame, issued) without exposing rain values."""
     if not G:
-        return False, 'radar_grid_missing', None, {}, None, None
+        return False, 'radar_grid_missing', None, None, {}, None, None
     issued = G.get('issued_utc') or G.get('issued')
     latest = G.get('latest_frame_utc')
     gi, lf = _parse_utc(issued), _parse_utc(latest)
     if gi is None or lf is None:
-        return False, 'radar_grid_unreadable', None, {}, str(latest) if latest else None, str(issued) if issued else None
+        return False, 'radar_grid_unreadable', None, None, {}, str(latest) if latest else None, str(issued) if issued else None
     gi = gi.replace(tzinfo=None) if gi.tzinfo else gi
     lf = lf.replace(tzinfo=None) if lf.tzinfo else lf
     ga = (now - gi).total_seconds() / 60.0
     fa = (now - lf).total_seconds() / 60.0
     hrs = G.get('hours_utc') or []
     if ga > MAX_GRID_AGE_MIN:
-        return False, 'radar_grid_stale', None, {}, str(latest), str(issued)
+        return False, 'radar_grid_stale', None, None, {}, str(latest), str(issued)
     if fa > MAX_FRAME_AGE_MIN:
-        return False, 'radar_frames_stale', None, {}, str(latest), str(issued)
+        return False, 'radar_frames_stale', None, None, {}, str(latest), str(issued)
     if len(hrs) < NBINS:
-        return False, 'radar_too_few_hours', None, {}, str(latest), str(issued)
+        return False, 'radar_too_few_hours', None, None, {}, str(latest), str(issued)
     try:
         t = [_parse_utc(h) for h in hrs]
         if any(x is None for x in t):
-            return False, 'radar_grid_unreadable', None, {}, str(latest), str(issued)
+            return False, 'radar_grid_unreadable', None, None, {}, str(latest), str(issued)
         idx = list(range(len(t) - NBINS, len(t)))
         used = [t[i] for i in idx]
         for a, b in zip(used, used[1:]):
             if abs((b - a).total_seconds() - 3600) > 60:
-                return False, 'radar_hours_not_consecutive', None, {}, str(latest), str(issued)
+                return False, 'radar_hours_not_consecutive', None, None, {}, str(latest), str(issued)
         cov = [float((G.get('coverage') or [0] * len(t))[i]) for i in idx]
         if sum(cov) < MIN_COV_SUM:
-            return False, 'radar_gaps', None, {}, str(latest), str(issued)
+            return False, 'radar_gaps', None, None, {}, str(latest), str(issued)
         V = np.asarray(G['valid'], int)
         if V.ndim != 2 or V.shape[1] < 2:
-            return False, 'radar_grid_unreadable', None, {}, str(latest), str(issued)
+            return False, 'radar_grid_unreadable', None, None, {}, str(latest), str(issued)
         M = np.asarray([G['mm'][i] for i in idx], float)
         if M.ndim != 2 or M.shape[1] != len(V):
-            return False, 'radar_grid_unreadable', None, {}, str(latest), str(issued)
+            return False, 'radar_grid_unreadable', None, None, {}, str(latest), str(issued)
         M = np.where(np.isfinite(M) & (M >= 0) & (M < 300), M, 0.0)
         r6 = M.sum(axis=0)
+        # Last-hour intensity: the latest bin (may be a partial current hour) and
+        # the previous complete hour, so a burst is not missed while the current
+        # hour is still filling. Compared only to the internal 1h threshold.
+        r1 = np.maximum(M[-1], M[-2]) if M.shape[0] >= 2 else M[-1]
         vpos = {(int(r), int(c)): k for k, (r, c) in enumerate(V[:, :2])}
-        return True, 'ok', r6, vpos, str(latest), str(issued)
+        return True, 'ok', r6, r1, vpos, str(latest), str(issued)
     except (KeyError, TypeError, ValueError, IndexError):
-        return False, 'radar_grid_unreadable', None, {}, str(latest) if latest else None, str(issued) if issued else None
+        return False, 'radar_grid_unreadable', None, None, {}, str(latest) if latest else None, str(issued) if issued else None
 
 
 def validate_public(J):
@@ -214,13 +227,13 @@ def validate_public(J):
 
 def build(grid, desert_segs, nd_segs, now=None, desert_len=None, nd_len=None):
     now = _now(now)
-    ok, reason, r6, vpos, latest, issued = inspect_grid(grid, now)
+    ok, reason, r6, r1, vpos, latest, issued = inspect_grid(grid, now)
     n_d = desert_len if desert_len is not None else ((max((s[0] for s in desert_segs), default=-1) + 1) if desert_segs else 0)
     n_n = nd_len if nd_len is not None else ((max((s[0] for s in nd_segs), default=-1) + 1) if nd_segs else 0)
     if n_d == 0 and n_n == 0:
         ok, reason = False, 'no_segments'
-    desert = _flags_for(desert_segs, vpos, r6 if ok else None, n_d)
-    nondesert = _flags_for(nd_segs, vpos, r6 if ok else None, n_n)
+    desert = _flags_for(desert_segs, vpos, r6 if ok else None, r1 if ok else None, n_d)
+    nondesert = _flags_for(nd_segs, vpos, r6 if ok else None, r1 if ok else None, n_n)
     issued_utc = now.replace(tzinfo=timezone.utc).strftime('%Y-%m-%dT%H:%MZ') if now.tzinfo is None else now.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%MZ')
     J = dict(
         schema=1,
@@ -246,7 +259,21 @@ def main(argv=None):
     ap.add_argument('--now', default=None, help='UTC timestamp for freshness (tests).')
     ap.add_argument('--desert-len', type=int, default=None, help='Output array length (default: max id + 1).')
     ap.add_argument('--nondesert-len', type=int, default=None)
+    ap.add_argument('--latest-json', default=None, help='Optional sanitized latest.json; used only for array lengths (p), never copied.')
     args = ap.parse_args(argv)
+    if args.latest_json and os.path.isfile(args.latest_json):
+        try:
+            L = _open_json(args.latest_json)
+            if args.desert_len is None:
+                p = (L.get('desert_seg') or {}).get('p')
+                if isinstance(p, list):
+                    args.desert_len = len(p)
+            if args.nondesert_len is None:
+                p = (L.get('nondesert_seg') or {}).get('p')
+                if isinstance(p, list):
+                    args.nondesert_len = len(p)
+        except Exception:
+            pass
     G = None
     if os.path.exists(args.grid):
         try:

@@ -111,6 +111,27 @@ class FlagTests(unittest.TestCase):
         err2 = srf.validate_public(bad2)
         self.assertTrue(any('booleans' in e for e in err2))
 
+    def test_last_hour_burst_flags_true_even_if_6h_below(self):
+        # 6h totals 6 and 2; only the 6 mm last-hour burst should flag.
+        mm = [[0, 0, 0]] * 5 + [[6, 2, 0]]
+        G = grid(mm)
+        desert = segs_from([
+            (0, [(0, 0, 1.0)]),
+            (1, [(0, 1, 1.0)]),
+        ])
+        J = srf.build(G, desert, [], now=NOW)
+        self.assertTrue(J['ok'])
+        self.assertEqual(J['desert'][0], True)
+        self.assertEqual(J['desert'][1], False)
+
+    def test_completed_hour_burst_while_current_hour_is_light(self):
+        # Previous hour 6 mm, current partial hour 0.4 mm, 6h = 6.4 < 10 -> True.
+        mm = [[0, 0, 0]] * 4 + [[6, 0, 0], [0.4, 0, 0]]
+        G = grid(mm)
+        desert = segs_from([(0, [(0, 0, 1.0)])])
+        J = srf.build(G, desert, [], now=NOW)
+        self.assertEqual(J['desert'][0], True)
+
     def test_cli_roundtrip(self,):
         with tempfile.TemporaryDirectory() as d:
             G = grid([[2, 0, 0]] * 6)
