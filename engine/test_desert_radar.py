@@ -108,6 +108,71 @@ class T(unittest.TestCase):
         self.assertEqual(dr.status('shadow', 'ok')['source'], 'icon')
         self.assertEqual(dr.status('on', 'stale', 'issued 90 min')['source'], 'icon')
 
+    # ---- radar model (variant B) fields -------------------------------------------------------------------------------
+    def model_file(self):
+        J = vm_file()
+        base = list(J['desert_seg']['p']); p = list(base)
+        p[5] = 0.09; p[6] = 0.08                      # 5: raised by the model, 6: capped
+        dm = [None] * N; dm[5] = 1; dm[6] = 0
+        base[5] = 0.0; base[6] = 0.2
+        J['desert_seg'].update(p=p, p_base=base, dm=dm)
+        J['desert_basins']['risk_base'] = [None, 0.2, 0.0]; J['desert_basins']['risk'] = [None, 0.08, 0.09]
+        J['desert_model'] = dict(v=1, on=True, reason='ok', variant='B', segments_covered=2, segments_flagged=1, basins_with_signal=1)
+        return J
+
+    def test_model_file_valid(self):
+        ok, reason, d = check(self.model_file()); self.assertTrue(ok, (reason, d))
+
+    def test_model_rejects(self):
+        def bad(mut, reason):
+            J = self.model_file(); mut(J); ok, r, d = check(J); self.assertFalse(ok); self.assertEqual(r, reason, d)
+        bad(lambda J: J['desert_seg'].update(dm=J['desert_seg']['dm'][:-1]), 'geometry')
+        bad(lambda J: J['desert_seg']['dm'].__setitem__(5, 2), 'values')
+        bad(lambda J: J['desert_seg']['p_base'].__setitem__(6, 1.5), 'values')
+        bad(lambda J: J['desert_basins'].update(risk_base=[None, 0.2]), 'values')
+        bad(lambda J: J['desert_model'].update(rain_mm=3), 'schema')                    # closed value names stay forbidden
+        bad(lambda J: J['desert_seg'].update(r24=[0] * N), 'schema')
+        bad(lambda J: J.update(desert_model_grid=[1]), 'schema')
+
+    def test_model_on_and_kill_switch(self):
+        os.environ.pop('DESERT_MODEL_MODE', None)
+        J = self.model_file(); self.assertTrue(dr.use_model(J))
+        c = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[9] * N, tp=[1] * N, tm=[2] * N)
+        dr.apply_segments(c, J, IDS); self.assertEqual(c['p'][5], 0.09); self.assertEqual(c['p'][6], 0.08)
+        R = dict(features=[dict(properties=dict(sid=2, desert=1, risk=0.4)), dict(properties=dict(sid=3, desert=1, risk=0.4))])
+        dr.apply_basins(R, J, c, {})
+        self.assertEqual([f['properties']['risk'] for f in R['features']], [0.08, 0.09])
+        os.environ['DESERT_MODEL_MODE'] = 'off'
+        try:
+            self.assertFalse(dr.use_model(J)); c = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[9] * N, tp=[1] * N, tm=[2] * N)
+            dr.apply_segments(c, J, IDS); self.assertEqual(c['p'][5], 0.0); self.assertEqual(c['p'][6], 0.2)   # ICON/engine values
+            R = dict(features=[dict(properties=dict(sid=2, desert=1, risk=0.4)), dict(properties=dict(sid=3, desert=1, risk=0.4))])
+            dr.apply_basins(R, J, c, {'2': 6, '3': 5}); self.assertEqual([f['properties']['risk'] for f in R['features']], [0.2, 0.0])
+        finally:
+            os.environ.pop('DESERT_MODEL_MODE', None)
+        os.environ['DESERT_MODEL_MODE'] = 'junk'; self.assertEqual(dr.model_mode(), 'off'); os.environ.pop('DESERT_MODEL_MODE')
+
+    def test_vm_model_off_or_old_file(self):
+        J = vm_file(); self.assertFalse(dr.promoted(J))                  # old file without model fields
+        J = self.model_file(); J['desert_model']['on'] = False; self.assertFalse(dr.use_model(J))
+        J = self.model_file(); J['desert_model']['on'] = 'yes'; self.assertFalse(dr.promoted(J))
+
+    def test_align_alerts(self):
+        dm = [None] * 10; dm[3] = 1; dm[4] = 0
+        A = [dict(point='V1', prob=0.02), dict(point='V2', prob=0.4), dict(point='V3', prob=0.4), dict(point='V4', prob=0.02),
+             dict(point='V5', prob=0.5, region='north_center'), dict(point='V6', prob=0.2), dict(point='V7', prob='x')]
+        seg_of = dict(V1=3, V2=4, V3=7, V4=4, V5=3, V7=3)
+        n = dr.align_alerts(A, seg_of, dm, THR)
+        self.assertEqual([a['prob'] for a in A], [0.09, 0.08, 0.4, 0.02, 0.5, 0.2, 'x']); self.assertEqual(n, 2)
+        self.assertTrue(A[0]['prob'] >= THR and A[1]['prob'] < THR)
+
+    def test_status_model(self):
+        os.environ.pop('DESERT_MODEL_MODE', None)
+        self.assertEqual(dr.status('on', 'ok', None, self.model_file())['model'], 'radar_lr_b')
+        os.environ['DESERT_MODEL_MODE'] = 'off'
+        try: self.assertEqual(dr.status('on', 'ok', None, self.model_file())['model'], 'icon')
+        finally: os.environ.pop('DESERT_MODEL_MODE', None)
+
 
 if __name__ == '__main__':
     unittest.main()

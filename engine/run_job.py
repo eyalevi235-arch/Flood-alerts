@@ -4,7 +4,7 @@ env: FORECAST_MODEL (icon_seamless; fallback ecmwf_ifs025), VAPID_PRIVATE_KEY, V
      USE_IMS_RADAR=0 (not implemented here; needs IMS token).
 Push is sent only when VAPID_PRIVATE_KEY is set (the Action). Payloads are built from this job's alert fields.
 Dead endpoints (HTTP 404/410) are pruned on the private store. Secrets and endpoint URLs are not printed."""
-import os,math,sys,json,re,time,traceback,datetime as dt,glob,urllib.parse,pandas as pd
+import os,math,sys,json,re,time,copy,traceback,datetime as dt,glob,urllib.parse,pandas as pd
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import importlib
 ENGINE_VERSION=os.environ.get('ENGINE_VERSION','v2')   # one-line switch: 'v1' = old engine/flood_engine.py
 def _load_engine(v): return importlib.import_module('flood_engine' if v=='v1' else 'flood_engine_v2')
@@ -76,6 +76,29 @@ norm=lambda x:str(x).replace('נחל ','').strip()
 def desert_outlets():
     import gzip
     with gzip.open(f'{ROOT}/data/channel_segments.json.gz','rt') as f: return (json.load(f).get('meta') or {}).get('basin_outlet_segment') or {}
+_PROMO={}
+def desert_viewpoint_segments(vp,max_m=100):
+    """{desert viewpoint id: nearest desert segment id within max_m of its snapped point}. Used only to align alert flags with the line decision."""
+    segs=[]
+    for s in desert_segments():
+        co=s.get('coords') or []
+        if len(co)==1: co=co*2
+        if len(co)<2: continue
+        la=[c[1] for c in co]; lo=[c[0] for c in co]
+        segs.append((int(s['id']),co,min(la)-0.002,max(la)+0.002,min(lo)-0.002,max(lo)+0.002))
+    out={}
+    for _,v in vp.iterrows():
+        try:
+            if int(float(v.get('desert') or 0))!=1: continue
+            lat=float(v.snap_lat); lon=float(v.snap_lon)
+        except (TypeError,ValueError): continue
+        best=None
+        for sid,co,a,b,c,d0 in segs:
+            if lat<a or lat>b or lon<c or lon>d0: continue
+            d=_seg_dist_m(lat,lon,co)
+            if d<=max_m and (best is None or d<best[0]): best=(d,sid)
+        if best: out[v.id]=best[1]
+    return out
 def desert_radar_step(compact,seg_ids,R,now):
     """Desert outputs from the VM radar run (branch radar-live, fetched by the workflow with git; see engine/desert_radar.py).
     Any problem leaves this run's ICON-only desert files untouched. Duration/fans above were computed from the ICON run on purpose.
@@ -95,6 +118,7 @@ def desert_radar_step(compact,seg_ids,R,now):
                 dr.apply_segments(compact,J,seg_ids); jsave(f'{SITE}/segment_risk.json',compact)
                 nb=dr.apply_basins(R,J,compact,desert_outlets()); jsave(f'{SITE}/risk_live.geojson',R)
                 st['basins_updated']=nb
+                if dr.use_model(J): _PROMO['dm']=J['desert_seg']['dm']
     except Exception:
         traceback.print_exc(); st=dr.status(m,'error')
     print(f'desert radar: mode={st["mode"]} source={st["source"]} reason={st["reason"]}'+(f' issued={st.get("radar_issued_utc")} segments={st.get("segments")} basins={st.get("basins_updated")}' if st['reason']=='ok' else ''))
@@ -172,6 +196,15 @@ def _main():
     except Exception:
         traceback.print_exc(); print('alluvial fans failed')
     dr_st=desert_radar_step(compact_d,seg_ids,R,now)
+    A_icon=copy.deepcopy(A)   # push (notify) keeps using the unaligned ICON alerts; alerts are off anyway (FLOOD_PUSH_ENABLED=0 on the VM)
+    try:
+        if _PROMO.get('dm'):
+            import desert_radar as _dr
+            vp0=pd.read_csv(f'{ROOT}/data/viewpoints.csv').fillna('')
+            na=_dr.align_alerts(A,desert_viewpoint_segments(vp0),_PROMO['dm'],DESERT_THR); dr_st['alerts_aligned']=na
+            jsave(f'{SITE}/alerts_latest.json',out,1); print(f'desert model: {na} viewpoint alerts aligned with the line decision')
+    except Exception:
+        traceback.print_exc(); print('desert alert alignment failed (alerts keep ICON values)')
     # static viewpoints.json = viewpoints.csv + historical first waves + current alert (replaces /api/viewpoints)
     vp=pd.read_csv(f'{ROOT}/data/viewpoints.csv').fillna(''); fw=pd.read_csv(f'{ROOT}/data/first_wave_times.csv').fillna(''); al={a['point']:a for a in A}; V=[]
     for _,v in vp.iterrows():
@@ -183,7 +216,7 @@ def _main():
     pub=vapid_public()
     jsave(f'{SITE}/config.json',dict(vapid_public=pub,risk_dates=dates,live=out['issued'],subscribe_url=os.environ.get('SUBSCRIBE_URL',''),now=dt.datetime.now(dt.timezone.utc).isoformat(),nd_geom_version='v3e',desert_geom_version='v8p',desert_alert_thr=DESERT_THR,north_alert_thr=north_alert_thr(),desert_source=dr_st),1)
     nal=sum(a['prob']>=(_north_thr(a) if a.get('region')=='north_center' else DESERT_THR) for a in A); print(f'alerts: {len(A)} points, {nal} over their region threshold (desert {DESERT_THR}, north/center {north_alert_thr()}) (engine {fe.__name__}); risk: {n} basins scored; vapid_public={"secret" if os.environ.get("VAPID_PUBLIC_KEY","").strip() else ("file" if pub else "missing")}; {time.time()-t0:.0f}s')
-    notify(A,g,now); _publish_output(True); return 0
+    notify(A_icon,g,now); _publish_output(True); return 0
 # Same 60 m cap as site/tap_basin.js NORTH_RESNAP_M / snapToleranceMeters. No zoom on the server.
 NORTH_SNAP_M=60
 _NORTH_SEGS=None
