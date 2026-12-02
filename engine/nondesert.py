@@ -15,6 +15,22 @@ FLOW = METRICS['results']['nondesert_flow']
 SIG = METRICS['results']['nondesert_sig']
 FLOW_THR = float(FLOW['thr'])
 SIG_THR = float(SIG['thr'])
+# Sub-region alert thresholds on the calibrated basin probability p (approved by Eyal 2.12.2026 10:47 IL: north-east 0.25, center 0.3).
+# Kill switch: ND_SUBREGION_THR=0 restores the previous behavior (display threshold 0.3 everywhere, alert = raw >= FLOW_THR).
+SUBREGION_THR = os.environ.get('ND_SUBREGION_THR', '1') != '0'
+LEGACY_THR = 0.3
+_ATHR = {}
+try:
+    _ATHR = json.load(open(f'{ROOT}/model/nondesert_alert_thr.json'))
+except (OSError, ValueError):
+    SUBREGION_THR = False
+NE_B2 = frozenset(int(x) for x in _ATHR.get('ne_b2', []))
+NE_SIDS = frozenset(int(x) for x in _ATHR.get('ne_sids', []))
+ALERT_THR = {k: float(v) for k, v in (_ATHR.get('thr') or {}).items() if k in ('ne', 'center')}
+if SUBREGION_THR and set(ALERT_THR) != {'ne', 'center'}:
+    SUBREGION_THR = False
+if not SUBREGION_THR:
+    ALERT_THR = {'ne': LEGACY_THR, 'center': LEGACY_THR}
 DRY_MM = 3.0
 WET = 0.1
 BY_ID = {}
@@ -33,6 +49,29 @@ def _load():
     flow = lgb.Booster(model_file=f'{ROOT}/model/nondesert_flow.txt')
     sig = lgb.Booster(model_file=f'{ROOT}/model/nondesert_sig.txt')
     return cat, static, segs, flow, sig
+
+
+def subregion(sid):
+    """'ne' (Galilee, Kishon, Jordan, Kinneret, Beit She'an valley) or 'center' for a basin id. Unknown ids are center."""
+    try:
+        n = int(sid)
+    except (TypeError, ValueError):
+        return 'center'
+    return 'ne' if (n in NE_SIDS or n // 1000 in NE_B2) else 'center'
+
+
+def alert_thr_for(sub):
+    return ALERT_THR['ne'] if sub == 'ne' else ALERT_THR['center']
+
+
+def is_alert(p_cal, raw, dry, sub):
+    """Basin alert. Sub-region rule: published calibrated p (3 decimals) >= the sub-region threshold.
+    Legacy rule (ND_SUBREGION_THR=0): raw booster score >= FLOW_THR. Dry forecast (max24 < 3 mm) is never an alert."""
+    if dry:
+        return False
+    if SUBREGION_THR:
+        return round(float(p_cal), 3) >= alert_thr_for(sub)
+    return float(raw) >= FLOW_THR
 
 
 def _platt(p, a, b):
@@ -167,14 +206,16 @@ def score_basins(g, now):
         dry = ev['forecast_max24'] < DRY_MM
         pf = 0.0 if dry else float(cal_f[i])
         ps = 0.0 if dry else float(cal_s[i])
-        alert = (not dry) and float(raw_f[i]) >= FLOW_THR
+        sub = subregion(sid)
+        thr_site = alert_thr_for(sub)
+        alert = is_alert(pf, raw_f[i], dry, sub)
         strong = (not dry) and float(raw_s[i]) >= SIG_THR
         out[str(sid)] = dict(
             sid=str(sid), name=basin.get('name') or sid, station=basin.get('name_station') or '',
             perennial=bool(st['perennial']), region='north_center',
             lat=st['lat'], lon=st['lon'], area=float(basin.get('area_km2') or st['area']),
             p=round(pf, 3), p_raw=round(float(raw_f[i]), 3), p_sig=round(ps, 3),
-            alert=alert, strong=strong, rain=round(ev['total'], 1),
+            alert=alert, strong=strong, sub=sub, thr=thr_site, rain=round(ev['total'], 1),
             max24=round(ev['forecast_max24'], 1), peak=ev['peak_time'], dry=dry,
         )
     return out, segs['segments']
@@ -211,6 +252,7 @@ def score_all(g, now):
             area=round(float(s.get('area_km2') or 0), 2),
             name=s.get('name') or (b['name'] if b else ''),
             perennial=bool(s.get('perennial')), strong=bool(b and b['strong'] and p >= 0.05),
+            sub=b['sub'] if b else None,
             region='north_center', basin=str(s.get('basin') or ''),
             nahal=s.get('name') or (b['name'] if b else ''),
         )
@@ -261,12 +303,12 @@ def write_outputs(info, issued, now):
             properties=dict(
                 sid=b['sid'], name=b['name'], name_station=b['station'], region='north_center',
                 perennial=b['perennial'], risk=b['p'], risk_raw=b['p_raw'], p_sig=b['p_sig'],
-                alert=b['alert'], strong=b['strong'], event_rain_mm=b['rain'], max24_mm=b['max24'],
+                alert=b['alert'], strong=b['strong'], sub=b['sub'], thr=b['thr'], event_rain_mm=b['rain'], max24_mm=b['max24'],
             ),
         ))
     geo = dict(type='FeatureCollection', issued=issued, hours=48, region='north_center', features=feats)
     # Arrays are indexed by segment id (ids are sparse after the Bezek fix); gaps are None / -1 / 0.
-    _gap = dict(prob=None, rain=None, lead=None, eta=None, strong=False, tt_p10_s=None, tt_med_s=None)
+    _gap = dict(prob=None, rain=None, lead=None, eta=None, strong=False, tt_p10_s=None, tt_med_s=None, sub=None)
     _segs = info['segments']
     segs = [_gap] * ((max(s['id'] for s in _segs) + 1) if _segs else 0)
     for s in _segs:
@@ -292,6 +334,7 @@ def write_outputs(info, issued, now):
         lead=[s['lead'] if s['lead'] is not None else None for s in segs],
         em=[int(round((s['eta'] - now).total_seconds() / 60)) if s['eta'] is not None else -1 for s in segs],
         strong=[1 if s['strong'] else 0 for s in segs],
+        sub=[None if s.get('sub') is None else (1 if s['sub'] == 'ne' else 0) for s in segs],
         tp=[int(round(s['tt_p10_s'] / 60)) if s['tt_p10_s'] is not None else None for s in segs],
         tm=[int(round(s['tt_med_s'] / 60)) if s['tt_med_s'] is not None else None for s in segs],
     )

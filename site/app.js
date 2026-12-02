@@ -39,7 +39,7 @@ function ndHidden(pr){return Number(pr.hidden)===1;}
 function perOn(){const n=$('#per');return !!(n&&n.checked);}
 function basinsOn(){const n=$('#basins');return !n||n.checked;}
 // North/center lines use the same legend palette as the desert: yellow–red at or
-// above the region's alert threshold (thrFor north_center, or the user's own), a
+// above the region's alert threshold (thrFor north_center per sub-region, or the user's own), a
 // little thicker; below the threshold, the same blue as desert lines under the desert threshold.
 // Perennial stays a solid line, ephemeral stays dashed. Area still scales width so large rivers stay readable.
 function northStyle(f){
@@ -54,7 +54,7 @@ function northStyle(f){
  if(z<=7&&a<80)return {opacity:0,weight:0,interactive:false};
  if(z<=8&&a<30)return {opacity:0,weight:0,interactive:false};
  if(z<=9&&a<8)return {opacity:0,weight:0,interactive:false};
- const thr=typeof thrFor==='function'?thrFor({region:'north_center'}):0.3;
+ const thr=typeof thrFor==='function'?thrFor({region:'north_center',sub:northSubAt(id)}):0.3;
  const above=Number.isFinite(prob)&&prob>=thr;
  let w=a>=500?4.2:a>20?2.2+1.8*(Math.log(a/20)/Math.log(500/20)):2;
  if(ndPerennial(pr)||pr._srcPer)w=Math.max(w,2.4);
@@ -170,6 +170,7 @@ async function loadNorth(){
  const probs=risk&&Array.isArray(risk.p)?risk.p:[];
  northL=L.geoJSON(gj,{interactive:false,style:northStyle}).addTo(map);
  northL._probs=probs;
+ northL._sub=risk&&Array.isArray(risk.sub)?risk.sub:[];
  northL.setStyle(northStyle);
  raiseOverlays();
 }
@@ -206,8 +207,13 @@ function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className
 function clear(n){while(n&&n.firstChild)n.removeChild(n.firstChild);}
 function txt(v,fallback){if(v==null||v==='')return fallback==null?'':String(fallback);return String(v);}
 function num(v){const n=Number(v);return Number.isFinite(n)?n:null;}
-let DESERT_THR=0.3,OWN_THR=false;
-function thrFor(a){return OWN_THR?PREFS.threshold:((a&&a.region==='north_center')?0.3:DESERT_THR);}
+let DESERT_THR=0.3,OWN_THR=false,NORTH_THR={center:0.3,ne:0.3};
+// North/center alert threshold per sub-region (config.json north_alert_thr {center,ne}); `sub` is 'ne'/'center' or 1/0 as published
+// in segment_risk_nondesert.json `sub`. Missing/unknown sub = center. No config = 0.3 everywhere (previous behavior).
+function northSubKey(v){return (v==='ne'||v===1)?'ne':'center';}
+function northThrFor(sub){return NORTH_THR[northSubKey(sub)];}
+function northSubAt(id){const s=northL&&northL._sub;return s&&Number.isFinite(Number(id))?s[Number(id)]:null;}
+function thrFor(a){return OWN_THR?PREFS.threshold:((a&&a.region==='north_center')?northThrFor(a.sub):DESERT_THR);}
 function loadPrefs(){
  const base={points:[],streams:[],threshold:0.3};
  try{
@@ -250,6 +256,7 @@ function navLinks(lat,lon){
 async function init(){
  CFG=await jget('data/config.json',{vapid_public:'',live:null,subscribe_url:''});
  PREFS=loadPrefs();
+ {const nt=CFG.north_alert_thr;if(nt&&typeof nt==='object'){const c=num(nt.center),e=num(nt.ne);if(c!=null&&c>=0.05&&c<=0.9&&e!=null&&e>=0.05&&e<=0.9)NORTH_THR={center:c,ne:e};}}
  {const dt=num(CFG.desert_alert_thr);if(dt!=null&&dt>=0.05&&dt<=0.9)DESERT_THR=dt;try{OWN_THR=JSON.parse(localStorage.prefs||'{}').threshold!=null;}catch(e){}}
  map=L.map('map',{zoomControl:false,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120,scrollWheelZoom:true,attributionControl:false}).setView([30.9,35.0],8);
  L.control.zoom({position:'bottomleft'}).addTo(map);

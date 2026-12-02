@@ -1,0 +1,7 @@
+{
+ "note": "North/center site alert thresholds on the calibrated (Platt) basin probability p, per sub-region. Approved by Eyal 2.12.2026 10:47 (IL): north-east 0.25, center 0.3. The legacy raw threshold in nondesert_metrics.json (results.nondesert_flow.thr = 0.1934, about p 0.371) is kept untouched and is used only when ND_SUBREGION_THR=0. Region = basin id // 1000 in ne_b2, or an id in ne_sids; everything else is center. The model file, Platt parameters, the dry gate (3 mm) and the desert threshold (0.086) are not affected.",
+ "thr": {"ne": 0.25, "center": 0.3},
+ "ne_b2": [1, 2, 3, 4, 5, 6, 7, 8, 30, 31, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48],
+ "ne_sids": [900037, 900092, 900128, 900141, 990001, 990003],
+ "legacy_thr": 0.3
+}
