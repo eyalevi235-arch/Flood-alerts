@@ -262,6 +262,10 @@ function mapToast(msg){
  mapToast._t=setTimeout(()=>{box.hidden=true;},4000);
 }
 const LOCATE_ICON='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a1 1 0 0 1 1 1v1.06A8.004 8.004 0 0 1 19.94 11H21a1 1 0 1 1 0 2h-1.06A8.004 8.004 0 0 1 13 19.94V21a1 1 0 1 1-2 0v-1.06A8.004 8.004 0 0 1 4.06 13H3a1 1 0 1 1 0-2h1.06A8.004 8.004 0 0 1 11 4.06V3a1 1 0 0 1 1-1zm0 4a6 6 0 1 0 .01 0H12zm0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z"/></svg>';
+const LOCATE_PERSON_HTML='<svg viewBox="0 0 24 28" width="30" height="35" aria-hidden="true"><g fill="#1a73e8" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill"><circle cx="12" cy="5.8" r="4.1"/><path d="M12 10.4c-5.4 0-9.2 3.2-9.2 8.2V26h5.4v-5.2c0-1.1 1-1.8 2-1.8h3.6c1 0 2 .7 2 1.8V26h5.4v-7.4c0-5-3.8-8.2-9.2-8.2z"/></g></svg>';
+function locatePersonIcon(){
+ return L.divIcon({className:'locate-person',html:LOCATE_PERSON_HTML,iconSize:[30,35],iconAnchor:[15,33]});
+}
 let locateWatch=null,locateMarker=null,locateCircle=null,locateBtn=null,locateCentered=false;
 function stopLocate(){
  if(locateWatch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(locateWatch);
@@ -277,7 +281,7 @@ function onLocateFix(pos){
  const ll=[lat,lon];
  if(!locateMarker){
   locateCircle=L.circle(ll,{radius:Math.max(acc,8),color:'#1a73e8',weight:2,fillColor:'#1a73e8',fillOpacity:.2,interactive:false}).addTo(map);
-  locateMarker=L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1,interactive:false}).addTo(map);
+  locateMarker=L.marker(ll,{icon:locatePersonIcon(),interactive:false,keyboard:false,zIndexOffset:1200}).addTo(map);
  }else{
   locateMarker.setLatLng(ll);
   locateCircle.setLatLng(ll);

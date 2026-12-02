@@ -1,10 +1,10 @@
-// Per-overlay hide/show buttons. State is kept in localStorage (key ui_hide_<name>).
+// Per-overlay hide/show buttons. Panels start collapsed on every visit so they cover as little of the map as possible.
+// Toggles are kept in localStorage (key ui_hide_<name>) but do not reopen panels on the next load.
 (function(){
  'use strict';
- function get(k){try{return localStorage.getItem('ui_hide_'+k)==='1';}catch(e){return false;}}
  function set(k,v){try{localStorage.setItem('ui_hide_'+k,v?'1':'0');}catch(e){}}
  function btn(cls,text,label){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.setAttribute('aria-label',label);b.title=label;return b;}
- // box: element to hide. chipHost: where the reopen chip goes. def: default hidden state.
+ // box: element to hide. chipHost: where the reopen chip goes.
  function wire(name,box,chipText,chipLabel,opts){
   if(!box)return;
   opts=opts||{};
@@ -16,14 +16,16 @@
   function apply(h){box.classList.toggle('ui-hidden',h);chip.hidden=!h;document.body.classList.toggle('hid-'+name,h);}
   x.addEventListener('click',function(ev){ev.stopPropagation();set(name,true);apply(true);});
   chip.addEventListener('click',function(ev){ev.stopPropagation();set(name,false);apply(false);});
-  apply(get(name));
+  apply(true);
  }
  function q(s){return document.querySelector(s);}
- wire('ctl',q('#ctl'),'⚙ שכבות','הצג את פאנל השכבות');
- wire('legend',q('#legend'),'🎨 מקרא','הצג את המקרא');
+ wire('ctl',q('#ctl'),'⚙','הצג את פאנל השכבות');
+ wire('legend',q('#legend'),'🎨','הצג את המקרא');
  wire('legal',q('#legal'),'ⓘ','הצג את הבהרת השימוש');
- wire('hot',q('#hot'),'🔴 מעל 70%','הצג נחלים מעל 70%');
+ wire('hot',q('#hot'),'🔴','הצג נחלים מעל 70%');
  wire('snap',q('#snap-hint'),'ⓘ הצמדה','הצג הסבר הצמדה',{inline:true});
+ wire('ims',q('#ims-credit'),'ⓘ','הצג את קרדיט השירות המטאורולוגי',{chipHost:q('header')});
+ document.body.classList.add('ui-ready');
  // Leaflet attribution is created asynchronously in init().
  var tries=0;
  (function waitAttr(){
@@ -37,6 +39,7 @@
   function apply(h){a.classList.toggle('ui-hidden',h);x.hidden=h;chip.hidden=!h;}
   x.addEventListener('click',function(){set('attr',true);apply(true);});
   chip.addEventListener('click',function(){set('attr',false);apply(false);});
-  apply(get('attr'));
+  apply(true);
+  document.body.classList.add('ui-attr-ready');
  })();
 })();
