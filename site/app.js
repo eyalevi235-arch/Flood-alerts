@@ -539,6 +539,78 @@ $('#test-push').addEventListener('click',()=>testPush());
 $('#unsubscribe-all').addEventListener('click',()=>unsubscribeAll());
 $('#th').addEventListener('input',e=>{$('#thv').textContent=e.target.value;});
 $('#th').addEventListener('change',e=>{const v=Number(e.target.value);if(Number.isFinite(v)){OWN_THR=true;PREFS.threshold=Math.min(0.9,Math.max(0.05,v/100));savePrefs();}});
+// Share + add-to-home-screen (settings only). Does not change the model, threshold, or alerts.
+const SHARE_TITLE='שיטפון בדרך';
+const SHARE_TEXT='מפה לרודפי שיטפונות: איפה נחלים צפויים לזרום אחרי הגשם. לא מערכת התרעה בטיחותית.';
+function siteUrl(){
+ try{return new URL('./',location.href).href;}
+ catch(e){return 'https://eyalevi235-arch.github.io/Flood-alerts/';}
+}
+function sharePayload(){return SHARE_TEXT+'\n'+siteUrl();}
+function isStandalone(){
+ return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+}
+function isIOS(){
+ return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+}
+let deferredInstall=null;
+function setInstallUi(){
+ const btn=$('#install-app'),hint=$('#install-hint');
+ if(!btn)return;
+ if(isStandalone()){btn.hidden=true;if(hint)hint.hidden=true;return;}
+ btn.hidden=false;
+}
+async function shareSite(){
+ const status=$('#share-status'),wa=$('#share-wa'),url=siteUrl(),packed=sharePayload();
+ if(status){status.hidden=true;status.textContent='';}
+ if(wa)wa.hidden=true;
+ if(navigator.share){
+  try{await navigator.share({title:SHARE_TITLE,text:SHARE_TEXT,url});return;}
+  catch(e){if(e&&e.name==='AbortError')return;}
+ }
+ let copied=false;
+ try{await navigator.clipboard.writeText(packed);copied=true;}
+ catch(e){
+  try{
+   const ta=document.createElement('textarea');
+   ta.value=packed;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.inset='0';
+   document.body.appendChild(ta);ta.select();copied=document.execCommand('copy');ta.remove();
+  }catch(_){}
+ }
+ if(status){
+  status.textContent=copied?'הקישור והטקסט הועתקו. אפשר גם לשתף בוואטסאפ.':'לא ניתן להעתיק אוטומטית. אפשר לשתף בוואטסאפ.';
+  status.hidden=false;
+ }
+ if(wa){wa.href='https://wa.me/?text='+encodeURIComponent(packed);wa.hidden=false;}
+}
+async function installApp(){
+ const hint=$('#install-hint');
+ if(deferredInstall){
+  try{
+   deferredInstall.prompt();
+   await deferredInstall.userChoice;
+  }catch(e){}
+  deferredInstall=null;
+  if(hint)hint.hidden=true;
+  setInstallUi();
+  return;
+ }
+ if(!hint)return;
+ hint.textContent=isIOS()
+  ?'באייפון: לחצו על שיתוף (הריבוע עם החץ) למטה, ואז על הוסף למסך הבית.'
+  :'בכרום: פתחו את התפריט (שלוש הנקודות) למעלה, ואז לחצו על הוספה למסך הבית.';
+ hint.hidden=false;
+}
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault();
+ deferredInstall=e;
+ setInstallUi();
+});
+window.addEventListener('appinstalled',()=>{deferredInstall=null;setInstallUi();});
+const shareBtn=$('#share-site'),installBtn=$('#install-app');
+if(shareBtn)shareBtn.addEventListener('click',()=>shareSite());
+if(installBtn)installBtn.addEventListener('click',()=>installApp());
+setInstallUi();
 // Gate starts hidden in HTML (no flash for users who already accepted); shown only if not yet accepted. Closes only via #gate-ok.
 // Old ack_disclaimer_v1 is ignored on purpose: shown every visit unless "don't show again" was checked.
 $('#gate').hidden=(()=>{try{return localStorage.hide_disclaimer_v2==='1';}catch(e){return false;}})();
