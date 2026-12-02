@@ -38,13 +38,10 @@ function ndPerennial(pr){return pr.perennial!=null?!!pr.perennial:!!pr.p;}
 function ndHidden(pr){return Number(pr.hidden)===1;}
 function perOn(){const n=$('#per');return !!(n&&n.checked);}
 function basinsOn(){const n=$('#basins');return !n||n.checked;}
-// Zero risk stays a visible medium blue. The ramp only gets darker, never near-white.
-function northColor(p){
- if(p>0.6)return '#1a365d';
- if(p>=0.3)return '#2a4365';
- if(p>=0.1)return '#2c5282';
- return '#2b6cb0';
-}
+// North/center lines use the same legend palette as the desert: yellow–red at or
+// above the region's alert threshold (thrFor north_center, or the user's own), a
+// little thicker; below the threshold, the same blue as desert lines under the desert threshold.
+// Perennial stays a solid line, ephemeral stays dashed. Area still scales width so large rivers stay readable.
 function northStyle(f){
  const pr=f.properties||{};
  const id=Number(Number(pr.ext)===1?pr.src_seg:pr.id);
@@ -57,10 +54,16 @@ function northStyle(f){
  if(z<=7&&a<80)return {opacity:0,weight:0,interactive:false};
  if(z<=8&&a<30)return {opacity:0,weight:0,interactive:false};
  if(z<=9&&a<8)return {opacity:0,weight:0,interactive:false};
+ const thr=typeof thrFor==='function'?thrFor({region:'north_center'}):0.3;
+ const above=Number.isFinite(prob)&&prob>=thr;
  let w=a>=500?4.2:a>20?2.2+1.8*(Math.log(a/20)/Math.log(500/20)):2;
- if(prob>0.6)w=Math.min(5.5,w+0.6);
- if(z<=8)w=Math.max(w,2.6);
- return {color:northColor(prob),weight:w,opacity:.95,dashArray:ndPerennial(pr)?null:'7 5',interactive:false};
+ if(ndPerennial(pr)||pr._srcPer)w=Math.max(w,2.4);
+ if(above)w=Math.min(5.5,Math.max(w,prob>=.5?3.4:2.6));
+ else w=Math.max(1.6,w);
+ if(z<=8)w=Math.max(w,above?2.6:2);
+ const dash=ndPerennial(pr)?null:'7 5';
+ if(above)return {color:col(Math.max(prob,.1)),weight:w,opacity:.95,dashArray:dash,interactive:false};
+ return {color:'#1565c0',weight:w,opacity:.85,dashArray:dash,interactive:false};
 }
 // Desert stream lines: same per-segment probability as the tap popup (segment_risk.json p, indexed by segment id; extensions use src_seg).
 // At or above the desert alert threshold the line takes the legend colour (min. yellow) and is a little thicker; below it, today's blue.
@@ -307,7 +310,7 @@ async function init(){
  }
  const basins=$('#basins');
  if(basins){
-  if(localStorage.basins_layer==='0')basins.checked=false;
+  basins.checked=localStorage.basins_layer==='1';
   basins.onchange=()=>{localStorage.basins_layer=basins.checked?'1':'0';applyBasinsVisibility();};
  }
  loadNorth();
