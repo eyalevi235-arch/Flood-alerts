@@ -59,7 +59,8 @@ function loadTapData() {
     fetch('data/segment_duration.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
     fetch('data/segment_duration_nondesert.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
     fetch('data/basins_display_outside.geojson', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch('data/segment_accuracy.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+    fetch('data/segment_accuracy.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+    (typeof loadSegmentRadar === 'function' ? loadSegmentRadar() : Promise.resolve(null))
   ]).then(function (pair) {
     pair[0] = applyBasinDisplayOverride(pair[0], pair[14]);
     var nahal = {};
@@ -110,7 +111,7 @@ function loadTapData() {
         if (g && g.type === 'LineString' && g.coordinates && g.coordinates.length > 1 && isFinite(d)) smallLines.push({coords: g.coordinates, d: d, region: pr[1]});
       });
     });
-    return {smallLines: smallLines, nahal: nahal, lines: lines, northLines: northLines, risk: pair[2], northRisk: pair[4], dur: pair[12], northDur: pair[13], fc: pair[0], coverage: (pair[6] && pair[6].features) || [], northSids: northSids, idMap: pair[5] || {}, ndGeomVersion: geomVersion, dgGeomVersion: (pair[1] && pair[1].desert_geom_version) || DESERT_GEOM_VERSION, acc: pair[15] || {}};
+    return {smallLines: smallLines, nahal: nahal, lines: lines, northLines: northLines, risk: pair[2], northRisk: pair[4], dur: pair[12], northDur: pair[13], fc: pair[0], coverage: (pair[6] && pair[6].features) || [], northSids: northSids, idMap: pair[5] || {}, ndGeomVersion: geomVersion, dgGeomVersion: (pair[1] && pair[1].desert_geom_version) || DESERT_GEOM_VERSION, acc: pair[15] || {}, radar: pair[16] || window._radarFlags || null};
   });
   return tapCache;
 }
@@ -479,8 +480,27 @@ function paintTap(box, tapLat, tapLon, picked, choices, data, lat, lon, tol) {
 }
 var TAP_ICONS = {
   flood: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.2"/><path d="M9 5.2v4.2l2.6 1.5"/></svg>',
-  prob: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.6 13.2a6 6 0 1 1 8.8 0"/><path d="M9 9.2V5.2"/><circle cx="9" cy="9.2" r="1"/></svg>'
+  prob: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4.6 13.2a6 6 0 1 1 8.8 0"/><path d="M9 9.2V5.2"/><circle cx="9" cy="9.2" r="1"/></svg>',
+  radar: '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="12.2" r="1.15" fill="currentColor" stroke="none"/><path d="M5.4 9.6a5 5 0 0 1 7.2 0"/><path d="M3.4 7.4a8 8 0 0 1 11.2 0"/></svg>'
 };
+function segmentRadarOn(data, hit) {
+  if (!hit || hit.seg == null) return false;
+  var flags = (data && data.radar) || (typeof window !== 'undefined' ? window._radarFlags : null);
+  var region = hit.region === 'north' ? 'north' : 'desert';
+  if (typeof radarFlagAt === 'function') return radarFlagAt(flags, region, hit.seg);
+  if (!flags || flags.ok === false) return false;
+  var arr = region === 'north' ? flags.nondesert : flags.desert;
+  return !!(arr && arr[hit.seg] === true);
+}
+function appendRadarMark(root, data, hit) {
+  if (!segmentRadarOn(data, hit)) return;
+  var row = el('div', 'tap-radar');
+  var ic = el('div', 'tap-radar-svg');
+  ic.innerHTML = TAP_ICONS.radar;
+  row.appendChild(ic);
+  row.appendChild(document.createTextNode('גשם נמדד במכ״ם'));
+  root.appendChild(row);
+}
 function shortHours(h) {
   if (h == null || !isFinite(h)) return '';
   if (h < 0) return 'עבר';
@@ -533,6 +553,7 @@ function appendAccuracyBadge(root, data, hit) {
 function fillSegment(root, hit, data, tol) {
   var risk = segRisk(data, hit.seg, hit.region);
   root.appendChild(iconRow(hit, risk));
+  appendRadarMark(root, data, hit);
   appendAccuracyBadge(root, data, hit);
   root.appendChild(el('b', null, hit.name));
   if (hit.ext) root.appendChild(el('div', null, hit.extNote || 'הערכה לפי התחנה במעלה'));
