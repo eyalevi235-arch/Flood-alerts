@@ -186,5 +186,14 @@ var tapSrc = fs.readFileSync(path.join(root, 'site/tap.js'), 'utf8');
 assert(tapSrc.indexOf('זוהו ') !== -1 && tapSrc.indexOf('מהשיטפונות') !== -1, 'stream popup badge wording is זוהו X% מהשיטפונות');
 assert(Number((sw.match(/const C='flood-v(\d+)'/)||[])[1]) >= 53, 'service worker cache is at least flood-v53');
 
+
+assert(app.indexOf("המיקום שלי") !== -1 && html.indexOf('id="map-toast"') !== -1, 'map locate control and toast are present');
+assert(app.indexOf('navigator.geolocation.watchPosition') !== -1 && app.indexOf('enableHighAccuracy:true') !== -1, 'locate uses watchPosition with high accuracy');
+assert(app.indexOf('clearWatch') !== -1, 'locate clears the geolocation watch when toggled off');
+var initFn = app.slice(app.indexOf('async function init()'), app.indexOf('async function loadRisk()'));
+assert(initFn.indexOf('watchPosition') === -1 && initFn.indexOf('getCurrentPosition') === -1, 'init does not request geolocation on load');
+assert(initFn.indexOf('addLocateControl()') !== -1, 'init only adds the locate control');
+assert(Number((sw.match(/const C='flood-v(\d+)'/)||[])[1]) >= 60, 'service worker cache is at least flood-v60');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('all checks passed');

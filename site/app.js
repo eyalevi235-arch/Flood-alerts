@@ -253,6 +253,77 @@ function navLinks(lat,lon){
  const w=new URL('https://waze.com/ul');w.searchParams.set('ll',c[0]+','+c[1]);w.searchParams.set('navigate','yes');
  return [[g.href,'ניווט 🧭'],[w.href,'Waze']];
 }
+function mapToast(msg){
+ const box=$('#map-toast');
+ if(!box)return;
+ box.textContent=msg;
+ box.hidden=false;
+ clearTimeout(mapToast._t);
+ mapToast._t=setTimeout(()=>{box.hidden=true;},4000);
+}
+const LOCATE_ICON='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2a1 1 0 0 1 1 1v1.06A8.004 8.004 0 0 1 19.94 11H21a1 1 0 1 1 0 2h-1.06A8.004 8.004 0 0 1 13 19.94V21a1 1 0 1 1-2 0v-1.06A8.004 8.004 0 0 1 4.06 13H3a1 1 0 1 1 0-2h1.06A8.004 8.004 0 0 1 11 4.06V3a1 1 0 0 1 1-1zm0 4a6 6 0 1 0 .01 0H12zm0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z"/></svg>';
+let locateWatch=null,locateMarker=null,locateCircle=null,locateBtn=null,locateCentered=false;
+function stopLocate(){
+ if(locateWatch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(locateWatch);
+ locateWatch=null;locateCentered=false;
+ if(map&&locateMarker){map.removeLayer(locateMarker);locateMarker=null;}
+ if(map&&locateCircle){map.removeLayer(locateCircle);locateCircle=null;}
+ if(locateBtn){locateBtn.classList.remove('on','pending');locateBtn.setAttribute('aria-pressed','false');}
+}
+function onLocateFix(pos){
+ if(!pos||!pos.coords||!map)return;
+ const lat=pos.coords.latitude,lon=pos.coords.longitude,acc=Number(pos.coords.accuracy)||0;
+ if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+ const ll=[lat,lon];
+ if(!locateMarker){
+  locateCircle=L.circle(ll,{radius:Math.max(acc,8),color:'#1a73e8',weight:2,fillColor:'#1a73e8',fillOpacity:.2,interactive:false}).addTo(map);
+  locateMarker=L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:'#1a73e8',fillOpacity:1,interactive:false}).addTo(map);
+ }else{
+  locateMarker.setLatLng(ll);
+  locateCircle.setLatLng(ll);
+  if(acc)locateCircle.setRadius(acc);
+ }
+ if(locateBtn){locateBtn.classList.remove('pending');locateBtn.classList.add('on');locateBtn.setAttribute('aria-pressed','true');}
+ if(!locateCentered){
+  locateCentered=true;
+  if(acc>80&&acc<20000)map.fitBounds(L.latLng(ll).toBounds(acc*2),{maxZoom:Math.max(map.getZoom(),16),padding:[40,40]});
+  else map.setView(ll,Math.max(map.getZoom(),15));
+ }
+}
+function onLocateErr(err){
+ stopLocate();
+ const code=err&&err.code;
+ mapToast(code===1?'הגישה למיקום נחסמה. אפשר לאשר אותה בהגדרות הדפדפן.':code===3?'לא התקבל מיקום. נסו שוב.':code===2?'המיקום אינו זמין כרגע.':'לא ניתן לקבל את המיקום.');
+}
+function toggleLocate(){
+ if(locateWatch!=null||locateMarker){stopLocate();return;}
+ if(!navigator.geolocation){mapToast('הדפדפן לא תומך במיקום.');return;}
+ if(locateBtn){locateBtn.classList.add('pending');locateBtn.setAttribute('aria-pressed','true');}
+ locateCentered=false;
+ locateWatch=navigator.geolocation.watchPosition(onLocateFix,onLocateErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+}
+function addLocateControl(){
+ const Ctl=L.Control.extend({
+  options:{position:'bottomleft'},
+  onAdd(){
+   const wrap=L.DomUtil.create('div','leaflet-bar leaflet-control locate-ctl');
+   const btn=L.DomUtil.create('a','locate-btn',wrap);
+   btn.href='#';
+   btn.title='המיקום שלי';
+   btn.setAttribute('role','button');
+   btn.setAttribute('aria-label','המיקום שלי');
+   btn.setAttribute('aria-pressed','false');
+   btn.innerHTML=LOCATE_ICON;
+   L.DomEvent.disableClickPropagation(wrap);
+   L.DomEvent.disableScrollPropagation(wrap);
+   L.DomEvent.on(btn,'click',L.DomEvent.stop).on(btn,'click',toggleLocate);
+   locateBtn=btn;
+   return wrap;
+  }
+ });
+ map.addControl(new Ctl());
+ window.addEventListener('pagehide',stopLocate);
+}
 async function init(){
  CFG=await jget('data/config.json',{vapid_public:'',live:null,subscribe_url:''});
  PREFS=loadPrefs();
@@ -260,6 +331,7 @@ async function init(){
  {const dt=num(CFG.desert_alert_thr);if(dt!=null&&dt>=0.05&&dt<=0.9)DESERT_THR=dt;try{OWN_THR=JSON.parse(localStorage.prefs||'{}').threshold!=null;}catch(e){}}
  map=L.map('map',{zoomControl:false,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120,scrollWheelZoom:true,attributionControl:false}).setView([30.9,35.0],8);
  L.control.zoom({position:'bottomleft'}).addTo(map);
+ addLocateControl();
  L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
  addNameAttribution(map);
  map.on('zoomend',()=>{if(northL)northL.setStyle(northStyle);applySmall();});

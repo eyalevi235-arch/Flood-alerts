@@ -204,3 +204,16 @@ body.flood-flow-paused .leaflet-pane .flood-flow-wave{animation-play-state:pause
 .share-wa{display:block;width:100%;margin:8px 0 0;min-height:44px;line-height:26px;text-align:center;text-decoration:none;box-sizing:border-box}
 .share-wa[hidden],#share-status[hidden],#install-hint[hidden]{display:none}
 #share-status,#install-hint{margin:8px 0 0}
+
+/* My-location control: client-side GPS only, never sent */
+.locate-ctl{direction:ltr;margin-bottom:8px}
+.locate-ctl a.locate-btn{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:#fff;color:#0b4f6c;line-height:1;border-radius:4px}
+.locate-ctl a.locate-btn:hover,.locate-ctl a.locate-btn:focus-visible{background:#e4eef3;color:#0b4f6c}
+.locate-ctl a.locate-btn.on{background:#0b4f6c;color:#fff}
+.locate-ctl a.locate-btn.pending{opacity:.7}
+.map-toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:800;background:#123;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;line-height:1.35;max-width:min(320px,86vw);text-align:center;box-shadow:0 2px 8px #0004;pointer-events:none}
+.map-toast[hidden]{display:none}
+@media (max-width:480px){
+ .locate-ctl a.locate-btn{width:36px;height:36px}
+ .map-toast{font-size:12px;bottom:14px}
+}
