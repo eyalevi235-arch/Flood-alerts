@@ -64,10 +64,16 @@ def _clean(o):
     return o
 # Public files under site/ carry no rain amounts: drop rain*/…_rain… and …_mm… keys (the engine still uses rain internally).
 _NO_PUBLIC=re.compile(r'(^|_)rain|(^|_)mm(_|$)')
+# Hydrometric station identifiers, event counts and station-derived series must not be published (Water Authority data is internal).
+HYDRO_VP_KEYS=frozenset({'station','station_sid','station_km','n_events','lag_from_rain_start_h','lag_from_peak_rain_h','median_peak_m3s','lag_time_note'})
 def _public(o):
     if isinstance(o,dict): return {k:_public(v) for k,v in o.items() if not (isinstance(k,str) and _NO_PUBLIC.search(k))}
     if isinstance(o,list): return [_public(v) for v in o]
     return o
+def public_viewpoint(d):
+    """Drop hydrometric station fields from one viewpoint dict (in case they reappear in the source CSV)."""
+    if not isinstance(d,dict): return d
+    return {k:v for k,v in d.items() if k not in HYDRO_VP_KEYS}
 def jsave(p,o,indent=None):
     o=_clean(o)
     if os.path.abspath(p).startswith(os.path.abspath(SITE)+os.sep): o=_public(o)
@@ -205,12 +211,13 @@ def _main():
             jsave(f'{SITE}/alerts_latest.json',out,1); print(f'desert model: {na} viewpoint alerts aligned with the line decision')
     except Exception:
         traceback.print_exc(); print('desert alert alignment failed (alerts keep ICON values)')
-    # static viewpoints.json = viewpoints.csv + historical first waves + current alert (replaces /api/viewpoints)
+    # static viewpoints.json = viewpoints.csv + historical first waves + current alert (replaces /api/viewpoints).
+    # Hydro station ids/names, event counts, peak discharge and station-derived lags stay internal and are never published.
     vp=pd.read_csv(f'{ROOT}/data/viewpoints.csv').fillna(''); fw=pd.read_csv(f'{ROOT}/data/first_wave_times.csv').fillna(''); al={a['point']:a for a in A}; V=[]
     for _,v in vp.iterrows():
         d=v.to_dict(); k=norm(v.nahal)
         d['first_waves']=fw[fw.nahal.astype(str).str.contains(k,regex=False)].head(12)[['date','place','time_il','kind','lag_from_onset_h','lag_from_peak_h','note']].to_dict('records') if k else []
-        d['current']=al.get(v.id); V.append(d)
+        d['current']=al.get(v.id); V.append(public_viewpoint(d))
     jsave(f'{SITE}/viewpoints.json',V)
     dates=sorted(os.path.basename(p)[5:15] for p in glob.glob(f'{SITE}/risk_20*.geojson'))
     pub=vapid_public()
