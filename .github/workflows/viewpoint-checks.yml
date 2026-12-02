@@ -1,0 +1,20 @@
+name: viewpoint-checks
+on:
+  pull_request:
+    paths: ['data/viewpoints.csv', 'data/viewpoints.geojson', 'site/data/viewpoints.json', 'tools/check_viewpoint_stream_distance.py', 'tools/testdata/**', 'tools/check_json_strict.py', 'engine/test_public_viewpoint.py']
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.12'}
+      - name: Strict JSON and no hydro fields in published files
+        run: python tools/check_json_strict.py site/data
+      - name: Published viewpoints stay near their named stream
+        run: python tools/check_viewpoint_stream_distance.py
+      - name: public_viewpoint strips hydro fields
+        run: python -m unittest engine/test_public_viewpoint.py
