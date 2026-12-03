@@ -2,9 +2,12 @@
 // Toggles are kept in localStorage (key ui_hide_<name>) but do not reopen panels on the next load.
 (function(){
  'use strict';
+ var exclusive={'hot':1,'eta':1};
+ var appliers={};
  function set(k,v){try{localStorage.setItem('ui_hide_'+k,v?'1':'0');}catch(e){}}
  function btn(cls,text,label){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.setAttribute('aria-label',label);b.title=label;return b;}
  // box: element to hide. chipHost: where the reopen chip goes.
+ // hot and eta share the top-left slot: opening one closes the other so the lists never overlap.
  function wire(name,box,chipText,chipLabel,opts){
   if(!box)return;
   opts=opts||{};
@@ -14,8 +17,18 @@
   var chip=btn('ui-chip ui-chip-'+name,chipText,chipLabel);
   (opts.chipHost||box.parentNode).insertBefore(chip,opts.chipHost?null:box.nextSibling);
   function apply(h){box.classList.toggle('ui-hidden',h);chip.hidden=!h;document.body.classList.toggle('hid-'+name,h);}
+  appliers[name]=apply;
   x.addEventListener('click',function(ev){ev.stopPropagation();set(name,true);apply(true);});
-  chip.addEventListener('click',function(ev){ev.stopPropagation();set(name,false);apply(false);});
+  chip.addEventListener('click',function(ev){
+   ev.stopPropagation();
+   if(exclusive[name]){
+    Object.keys(exclusive).forEach(function(other){
+     if(other===name||!appliers[other])return;
+     set(other,true);appliers[other](true);
+    });
+   }
+   set(name,false);apply(false);
+  });
   apply(true);
  }
  function q(s){return document.querySelector(s);}

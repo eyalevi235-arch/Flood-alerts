@@ -502,12 +502,38 @@ function appendRadarMark(root, data, hit) {
   row.appendChild(document.createTextNode('גשם נמדד במכ״ם'));
   root.appendChild(row);
 }
+// Same threshold the map uses to color/fade a line (config desert / north-center),
+// not the user's personal alert threshold. Otherwise a faded forecast-only line
+// can open a popup that never says it is forecast-only (e.g. "שיטפון: לא צפוי").
+function mapFlagThr(region, sub) {
+  if (region === 'north' || region === 'north_center') {
+    return typeof northThrFor === 'function' ? northThrFor(sub) : 0.3;
+  }
+  return (typeof DESERT_THR === 'number') ? DESERT_THR : 0.086;
+}
+function mapFlagged(prob, region, sub) {
+  return prob != null && isFinite(prob) && prob >= mapFlagThr(region, sub);
+}
 function forecastOnlyHit(hit, risk) {
   if (!hit || hit.seg == null || !risk || !isFinite(risk.p)) return false;
   var region = hit.region === 'north' ? 'north_center' : 'desert';
-  if (typeof atAlertThr === 'function' && !atAlertThr(risk.p, region, risk.sub)) return false;
+  if (!mapFlagged(risk.p, region, risk.sub)) return false;
   if (typeof forecastOnlyAt === 'function') return forecastOnlyAt(hit.region, hit.seg);
   return false;
+}
+function appendForecastOnlyNear(root, lat, lon) {
+  if (!root || typeof loadTapData !== 'function' || !isFinite(lat) || !isFinite(lon)) return;
+  loadTapData().then(function (data) {
+    var lines = (data.lines || []).concat(data.northLines || []);
+    var hit = nearestMarkedChoice(lines, lat, lon, data);
+    var reach = typeof TAP_STREAM_REACH_M === 'number' ? TAP_STREAM_REACH_M : 300;
+    if (!hit || (hit.distM != null && hit.distM > reach)) return;
+    var risk = segRisk(data, hit.seg, hit.region);
+    if (!forecastOnlyHit(hit, risk)) return;
+    if (root.querySelector && root.querySelector('.tap-forecast-only')) return;
+    appendForecastOnly(root, hit, risk);
+    if (typeof map !== 'undefined' && map && map._popup) map._popup.update();
+  });
 }
 function appendForecastOnly(root, hit, risk) {
   if (!forecastOnlyHit(hit, risk)) return;
