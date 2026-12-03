@@ -550,13 +550,14 @@ async function unsubscribeAll(){
   }
  }catch(e){}
  if(!endpoint){const saved=storedPush();if(saved)endpoint=saved.endpoint;}
- if(endpoint&&hostOk(endpoint)){try{await postSub({action:'unsubscribe',push:{endpoint:endpoint}});}catch(e){}}
+ let unsubRes='ok';
+ if(endpoint&&hostOk(endpoint)){try{unsubRes=await postSub({action:'unsubscribe',push:{endpoint:endpoint}});}catch(e){unsubRes='network';}}
  localStorage.removeItem('pushsub');
  localStorage.removeItem('myPoints');
  PREFS.points=[];PREFS.streams=[];
  savePrefs();
  if(typeof drawMyPoints==='function')drawMyPoints();
- const msg='כל ההתראות בוטלו. ההרשמה נמחקה מהמכשיר ומהשרת.';
+ const msg=unsubRes==='ok'?'כל ההתראות בוטלו. ההרשמה נמחקה מהמכשיר ומהשרת.':'ההתראות בוטלו במכשיר, אבל לא התקבל אישור על מחיקה בשרת ההרשמה. אם תמשיכו לקבל התראות, לחצו שוב על «בטל את כל ההתראות».';
  if(pst)pst.textContent=msg;
  const page=$('#unsub-msg');if(page)page.textContent=msg;
 }
@@ -621,11 +622,28 @@ function subscribeUrlOk(url){
 const b64=s=>{const p='='.repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));};
 function storedPush(){try{const p=JSON.parse(localStorage.pushsub||'null');return p&&hostOk(p.endpoint)?p:null;}catch(e){return null;}}
 function subRecord(){return{action:'register',uid:UID,points:PREFS.points,streams:PREFS.streams,threshold:OWN_THR?PREFS.threshold:null,custom:(typeof myPointsPayload==='function')?myPointsPayload():[],push:storedPush(),updated:new Date().toISOString()};}
+// Returns one of: 'ok' (server confirmed), 'not_configured', 'rejected', 'limited', 'full', 'network', 'unreadable'.
+// The subscription store (Apps Script) answers text/plain 'ok' | 'bad' | 'limited' | 'full' and allows CORS, so the reply is readable.
 async function postSub(body){
- if(!CFG||!subscribeUrlOk(CFG.subscribe_url))return false;
- await fetch(CFG.subscribe_url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
- return true;
+ if(!CFG||!subscribeUrlOk(CFG.subscribe_url))return 'not_configured';
+ let r;
+ try{r=await fetch(CFG.subscribe_url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body),redirect:'follow'});}
+ catch(e){return 'network';}
+ if(!r.ok)return 'network';
+ let t='';
+ try{t=(await r.text()).trim();}catch(e){return 'unreadable';}
+ if(t==='ok')return 'ok';
+ if(t==='limited'||t==='full'||t==='bad')return t==='bad'?'rejected':t;
+ return 'unreadable';
 }
+const SUB_ERR={
+ not_configured:'שרת ההרשמה לא מוגדר באתר, ולכן ההתראות לא נשמרו.',
+ rejected:'שרת ההרשמה דחה את ההרשמה. ההתראות לא נשמרו. נסו שוב מאוחר יותר.',
+ limited:'יותר מדי ניסיונות בשעה האחרונה. נסו שוב מאוחר יותר.',
+ full:'שרת ההרשמה מלא, ולכן ההתראות לא נשמרו.',
+ network:'אין חיבור לשרת ההרשמה, ולכן ההתראות לא נשמרו. בדקו חיבור ונסו שוב.',
+ unreadable:'לא התקבל אישור משרת ההרשמה, ולכן ההתראות לא נשמרו. נסו שוב מאוחר יותר.'
+};
 async function enablePush(){
  const pst=$('#pst');
  try{
@@ -636,15 +654,16 @@ async function enablePush(){
   const json=s.toJSON();
   if(!hostOk(json.endpoint))throw new Error('שירות ההתראות של הדפדפן הזה לא נתמך');
   localStorage.pushsub=JSON.stringify(json);
-  const sent=await postSub(subRecord());
-  pst.textContent=sent?'התראות הופעלו. ההרשמה נשמרה בשרת הפרטי, וההתראות נשלחות מהבדיקה השעתית.':'ההרשאה ניתנה במכשיר, אבל עדיין אין שרת הרשמה. בעל האתר צריך להגדיר כתובת Apps Script. אל תעתיקו את פרטי ההתראה לשום מקום ציבורי.';
+  pst.textContent='שומר את ההרשמה...';
+  const res=await postSub(subRecord());
+  pst.textContent=res==='ok'?'התראות הופעלו. ההרשמה נשמרה בשרת הפרטי ואושרה, וההתראות נשלחות מהבדיקה השעתית.':'ההרשאה ניתנה במכשיר, אבל '+(SUB_ERR[res]||SUB_ERR.unreadable);
  }catch(e){pst.textContent='שגיאה: '+(e&&e.message?e.message:e);}
 }
 async function syncSub(verbose){
  if(!storedPush())return;
- const sent=await postSub(subRecord());
+ const res=await postSub(subRecord());
  if(verbose){
-  $('#pst').textContent=sent?'ההעדפות עודכנו בשרת ההרשמה.':'ההעדפות נשמרו במכשיר. שרת ההרשמה עדיין לא מוגדר, ופרטי ה-Push לא נשלחים לשום מקום.';
+  $('#pst').textContent=res==='ok'?'ההעדפות עודכנו בשרת ההרשמה.':'ההעדפות נשמרו במכשיר, אבל '+(SUB_ERR[res]||SUB_ERR.unreadable);
  }
 }
 async function testPush(){
