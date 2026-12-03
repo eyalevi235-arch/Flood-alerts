@@ -192,7 +192,7 @@
 
   function arrivalText(info) {
     if (!info) return '';
-    if (info.st === 3) return 'ייתכן שזורם עכשיו';
+    if (info.st === 3) return 'כנראה זורם עכשיו';
     var clock = info.eta ? clockLabel(info.eta) : '';
     var lead = info.lead;
     if (lead == null && info.eta) lead = hoursUntil(info.eta);
@@ -239,6 +239,11 @@
     if (!root) return;
     var text = arrivalText(info);
     if (!text) return;
+    // Radar status 3 is a distinct tag, never the confirmed-report "זורם עכשיו" pill.
+    if (info.st === 3) {
+      root.appendChild(el('div', 'eta-maybe-tag', text));
+      return;
+    }
     root.appendChild(el('div', 'eta-line eta-' + arrivalKind(info), text));
   }
 
@@ -274,6 +279,10 @@
       var lead = info ? (info.lead != null ? info.lead : (info.eta ? hoursUntil(info.eta) : null)) : null;
       if (fl) {
         rows.push({v: v, flowing: fl, info: info, sort: -1e9, lead: lead});
+        return;
+      }
+      if (info && info.st === 3) {
+        rows.push({v: v, flowing: fl, info: info, sort: -1e8, lead: lead});
         return;
       }
       if (!info || lead == null || lead < 0 || lead > 24) return;
@@ -317,6 +326,7 @@
       if (nahal && title.indexOf(nahal) === -1) label = nahal + ' · ' + title;
       btn.appendChild(el('div', 'eta-item-name', label));
       if (row.flowing) btn.appendChild(el('div', 'flow-now-tag tight', 'זורם עכשיו' + (sinceClock(row.flowing) ? ' מאז ' + sinceClock(row.flowing) : '')));
+      else if (row.info && row.info.st === 3) btn.appendChild(el('div', 'eta-maybe-tag tight', arrivalText(row.info)));
       else if (row.info) btn.appendChild(el('div', 'eta-item-when', arrivalText(row.info)));
       btn.addEventListener('click', function () { focusViewpoint(row.v.id); });
       host.appendChild(btn);

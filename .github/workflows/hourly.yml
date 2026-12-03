@@ -51,10 +51,11 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p .radar_live
-          rm -f .radar_live/latest.json .radar_live/segment_radar.json
+          rm -f .radar_live/latest.json .radar_live/segment_radar.json .radar_live/eta_latest.json
           if git fetch --no-tags --depth 1 origin refs/heads/radar-live; then
             git show FETCH_HEAD:radar_live/latest.json > .radar_live/latest.json || rm -f .radar_live/latest.json
             git show FETCH_HEAD:radar_live/segment_radar.json > .radar_live/segment_radar.json || rm -f .radar_live/segment_radar.json
+            git show FETCH_HEAD:radar_live/eta_latest.json > .radar_live/eta_latest.json || rm -f .radar_live/eta_latest.json
           fi
       - name: Forecast + alerts + push
         id: forecast
