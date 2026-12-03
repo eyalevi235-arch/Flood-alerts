@@ -74,6 +74,18 @@ def public_viewpoint(d):
     """Drop hydrometric station fields from one viewpoint dict (in case they reappear in the source CSV)."""
     if not isinstance(d,dict): return d
     return {k:v for k,v in d.items() if k not in HYDRO_VP_KEYS}
+
+def _on(name):
+    """Repo/Actions flag: 1/on/true/yes. Default off."""
+    return os.environ.get(name,'').strip().lower() in ('1','on','true','yes')
+def write_flowing_now():
+    """Publish site/data/flowing_now.json from data/approved_flowing.csv only (see tools/build_flowing_now.py)."""
+    tools=os.path.join(ROOT,'tools')
+    if tools not in sys.path: sys.path.insert(0,tools)
+    import build_flowing_now as _fn
+    payload=_fn.build()
+    print(f"flowing_now: {len(payload.get('items') or [])} current items")
+    return payload
 def jsave(p,o,indent=None):
     o=_clean(o)
     if os.path.abspath(p).startswith(os.path.abspath(SITE)+os.sep): o=_public(o)
@@ -219,9 +231,10 @@ def _main():
         d['first_waves']=fw[fw.nahal.astype(str).str.contains(k,regex=False)].head(12)[['date','place','time_il','kind','lag_from_onset_h','lag_from_peak_h','note']].to_dict('records') if k else []
         d['current']=al.get(v.id); V.append(public_viewpoint(d))
     jsave(f'{SITE}/viewpoints.json',V)
+    write_flowing_now()
     dates=sorted(os.path.basename(p)[5:15] for p in glob.glob(f'{SITE}/risk_20*.geojson'))
     pub=vapid_public()
-    jsave(f'{SITE}/config.json',dict(vapid_public=pub,risk_dates=dates,live=out['issued'],subscribe_url=os.environ.get('SUBSCRIBE_URL',''),now=dt.datetime.now(dt.timezone.utc).isoformat(),nd_geom_version='v3e',desert_geom_version='v8p',desert_alert_thr=DESERT_THR,north_alert_thr=north_alert_thr(),desert_source=dr_st),1)
+    jsave(f'{SITE}/config.json',dict(vapid_public=pub,risk_dates=dates,live=out['issued'],subscribe_url=os.environ.get('SUBSCRIBE_URL',''),now=dt.datetime.now(dt.timezone.utc).isoformat(),nd_geom_version='v3e',desert_geom_version='v8p',desert_alert_thr=DESERT_THR,north_alert_thr=north_alert_thr(),desert_source=dr_st,eta_radar=_on('ETA_RADAR_MODE'),weak_monitor=_on('WEAK_MONITOR_MODE')),1)
     nal=sum(a['prob']>=(_north_thr(a) if a.get('region')=='north_center' else DESERT_THR) for a in A); print(f'alerts: {len(A)} points, {nal} over their region threshold (desert {DESERT_THR}, north/center {north_alert_thr()}) (engine {fe.__name__}); risk: {n} basins scored; vapid_public={"secret" if os.environ.get("VAPID_PUBLIC_KEY","").strip() else ("file" if pub else "missing")}; {time.time()-t0:.0f}s')
     notify(A_icon,g,now); _publish_output(True); return 0
 # Same 60 m cap as site/tap_basin.js NORTH_RESNAP_M / snapToleranceMeters. No zoom on the server.

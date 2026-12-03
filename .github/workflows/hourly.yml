@@ -22,6 +22,13 @@ jobs:
       # North/center alert thresholds per sub-region (model/nondesert_alert_thr.json). 1 (default) = north-east 0.25 / center 0.3;
       # 0 = previous behaviour (0.3 display everywhere, alert = raw >= 0.1934). Set the repo variable ND_SUBREGION_THR to switch.
       ND_SUBREGION_THR: ${{ vars.ND_SUBREGION_THR || '1' }}
+      # Radar-based arrival times (eta.v1 at site/data/eta_latest.json). off (default) = the site keeps using
+      # the existing first-wave ICON times and does not fetch the radar ETA file. Set ETA_RADAR_MODE=on only
+      # after the file is published (allowlisted keys, mode=live) and Eyal approves it.
+      ETA_RADAR_MODE: ${{ vars.ETA_RADAR_MODE || 'off' }}
+      # "Weak monitoring" tag for basins with poor radar coverage. off (default). Set WEAK_MONITOR_MODE=on
+      # only after a public weak_monitor.json exists and Eyal approves it.
+      WEAK_MONITOR_MODE: ${{ vars.WEAK_MONITOR_MODE || 'off' }}
     outputs:
       publish: ${{ steps.forecast.outputs.publish }}
     steps:
