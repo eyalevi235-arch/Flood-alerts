@@ -233,7 +233,7 @@
   }
   function appendWeakTag(root) {
     if (!root) return;
-    root.appendChild(el('div', 'weak-mon-tag', 'ניטור חלש באזור הזה – המכ״ם רואה גרוע, ההערכה מבוססת בעיקר על תחזית.'));
+    root.appendChild(el('div', 'weak-mon-tag', 'ניטור חלש באזור הזה – המכ״ם רואה גרוע. התגית לא משנה את האחוז.'));
   }
   function appendArrivalLine(root, info) {
     if (!root) return;
