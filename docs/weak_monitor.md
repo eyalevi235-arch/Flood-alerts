@@ -8,6 +8,18 @@ Public boolean flag for desert segments (and a few viewpoints) where the Beit Da
   - `vp`: list of viewpoint ids that should show the same line on their card.
 - No rain amounts, no grids, no distances, no beam heights.
 
+
+## How the file is built
+`wm` must match the calibrated visibility table (`cls != good` → `1`, `cls == good` → `0`, not assessed → `null`). Rebuild with:
+
+```
+python3 tools/build_radar_coverage.py --visibility path/to/seg_visibility.csv
+```
+
+The CSV is internal (range and beam height stay off the site). The script reads only `seg` and `cls`, keeps the existing `vp` list, and writes `schema` / `updated` / `wm` / `vp` only. A previous publish (PR 84) did not use this table, so 385 segments were mis-tagged (including the Arugot outlet 9317/9318, which are `good`).
+
+The map does not dash weak-monitoring segments. The legend line is about the popup tag, not a dashed stroke. Fade (lower opacity) means the ICON forecast was published without a radar-model decision, and is separate from this tag.
+
 ## How to turn it on and off
 The site reads the file only when `config.weak_monitor` is on, which the hourly job sets from the repo variable `WEAK_MONITOR_MODE` (`on` / `off`). Default is off.
 

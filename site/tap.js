@@ -529,15 +529,44 @@ function appendForecastOnlyNear(root, lat, lon) {
     var reach = typeof TAP_STREAM_REACH_M === 'number' ? TAP_STREAM_REACH_M : 300;
     if (!hit || (hit.distM != null && hit.distM > reach)) return;
     var risk = segRisk(data, hit.seg, hit.region);
-    if (!forecastOnlyHit(hit, risk)) return;
-    if (root.querySelector && root.querySelector('.tap-forecast-only')) return;
-    appendForecastOnly(root, hit, risk);
+    if (forecastOnlyHit(hit, risk)) {
+      if (root.querySelector && root.querySelector('.tap-forecast-only')) return;
+      appendForecastOnly(root, hit, risk);
+      if (typeof map !== 'undefined' && map && map._popup) map._popup.update();
+      return;
+    }
+    if (typeof appendRadarRole === 'function') appendRadarRole(root, hit, risk);
     if (typeof map !== 'undefined' && map && map._popup) map._popup.update();
   });
 }
 function appendForecastOnly(root, hit, risk) {
   if (!forecastOnlyHit(hit, risk)) return;
-  root.appendChild(el('div', 'tap-forecast-only', 'סימון זה מבוסס על תחזית בלבד, ללא נתוני מכ״ם'));
+  root.appendChild(el('div', 'tap-forecast-only', 'תחזית בלבד: המכ״ם לא אישר גשם, לכן הקו דהוי. האחוז מגיע מהתחזית.'));
+}
+function radarRoleHit(hit, risk) {
+  if (!hit || hit.seg == null || !risk || !isFinite(risk.p)) return false;
+  if (typeof radarDataLive === 'function' && !radarDataLive()) return false;
+  if (forecastOnlyHit(hit, risk)) return false;
+  var region = hit.region === 'north' ? 'north_center' : 'desert';
+  return mapFlagged(risk.p, region, risk.sub);
+}
+function appendRadarRole(root, hit, risk) {
+  if (!radarRoleHit(hit, risk)) return;
+  if (root.querySelector && root.querySelector('.tap-radar-role')) return;
+  root.appendChild(el('div', 'tap-radar-role', 'המכ״ם אישר שיש גשם; האחוז עצמו מגיע מהתחזית.'));
+}
+function appendRadarRoleNear(root, lat, lon) {
+  if (!root || typeof loadTapData !== 'function' || !isFinite(lat) || !isFinite(lon)) return;
+  loadTapData().then(function (data) {
+    var lines = (data.lines || []).concat(data.northLines || []);
+    var hit = nearestMarkedChoice(lines, lat, lon, data);
+    var reach = typeof TAP_STREAM_REACH_M === 'number' ? TAP_STREAM_REACH_M : 300;
+    if (!hit || (hit.distM != null && hit.distM > reach)) return;
+    var risk = segRisk(data, hit.seg, hit.region);
+    if (!radarRoleHit(hit, risk)) return;
+    appendRadarRole(root, hit, risk);
+    if (typeof map !== 'undefined' && map && map._popup) map._popup.update();
+  });
 }
 function shortHours(h) {
   if (h == null || !isFinite(h)) return '';
@@ -593,6 +622,7 @@ function fillSegment(root, hit, data, tol) {
   root.appendChild(iconRow(hit, risk));
   var forecastOnly = forecastOnlyHit(hit, risk);
   appendForecastOnly(root, hit, risk);
+  if (!forecastOnly) appendRadarRole(root, hit, risk);
   var radarOff = typeof radarDataLive === 'function' && !radarDataLive();
   var weakHere = !radarOff && typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg);
   // Do not show "גשם נמדד במכ״ם" with a forecast-only flag or the weak-monitoring tag.
