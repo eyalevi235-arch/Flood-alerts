@@ -553,7 +553,8 @@ function radarRoleHit(hit, risk) {
 function appendRadarRole(root, hit, risk) {
   if (!radarRoleHit(hit, risk)) return;
   if (root.querySelector && root.querySelector('.tap-radar-role')) return;
-  root.appendChild(el('div', 'tap-radar-role', 'המכ״ם אישר שיש גשם; האחוז עצמו מגיע מהתחזית.'));
+  var up = hit.region !== 'north' && hit.region !== 'north_center' && Array.isArray(window._radarUpDe) && window._radarUpDe[Number(hit.seg)] === 1;
+  root.appendChild(el('div', 'tap-radar-role', up ? 'המכ״ם ראה כאן גשם והעלה את הסיכוי מעבר לתחזית.' : 'המכ״ם ראה כאן גשם; האחוז קרוב למה שהתחזית נותנת.'));
 }
 function appendRadarRoleNear(root, lat, lon) {
   if (!root || typeof loadTapData !== 'function' || !isFinite(lat) || !isFinite(lon)) return;

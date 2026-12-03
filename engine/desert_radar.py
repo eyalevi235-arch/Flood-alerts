@@ -203,7 +203,23 @@ def init_source_flags(compact):
     if not isinstance(p, list):
         return []
     compact['from_radar'] = [0 if x is not None else None for x in p]
+    compact['radar_up'] = [0 if x is not None else None for x in p]
     return compact['from_radar']
+
+
+RADAR_UP_EPS = 0.005
+
+
+def _radar_up(ds, i, model, dm):
+    """1 when the published radar-model value is above the forecast-only value (p_base) for a flagged segment: the radar rain
+    raised the chance (rule nor_k10, 3.12.2026). Enum 0/1 only; no rain amounts."""
+    if not (model and isinstance(dm, list) and 0 <= i < len(dm) and dm[i] == 1):
+        return 0
+    pb = ds.get('p_base'); pv = ds.get('p')
+    try:
+        return 1 if float(pv[i]) > float(pb[i]) + RADAR_UP_EPS else 0
+    except (TypeError, ValueError, IndexError):
+        return 0
 
 
 def _radar_covered(dm, i):
@@ -220,6 +236,9 @@ def apply_segments(compact, J, seg_ids):
     fr = compact.get('from_radar')
     if not isinstance(fr, list) or len(fr) != len(compact['p']):
         fr = init_source_flags(compact)
+    ru = compact.get('radar_up')
+    if not isinstance(ru, list) or len(ru) != len(compact['p']):
+        ru = [0 if x is not None else None for x in compact['p']]
     model = use_model(J)
     dm = ds.get('dm') if model else None
     for i, p in enumerate(pv):
@@ -229,7 +248,9 @@ def apply_segments(compact, J, seg_ids):
         for k in ('lead', 'em', 'tp', 'tm'):
             compact[k][i] = ds[k][i]
         fr[i] = 1 if (model and _radar_covered(dm, i)) else 0
+        ru[i] = _radar_up(ds, i, model, dm)
     compact['from_radar'] = fr
+    compact['radar_up'] = ru
     compact['src'] = 'icon+radar'
     return compact
 
