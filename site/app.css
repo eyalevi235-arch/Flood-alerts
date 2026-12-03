@@ -235,6 +235,9 @@ body.flood-flow-paused .leaflet-pane .flood-flow-wave{animation-play-state:pause
 body.hid-hot .ui-chip-eta{left:10px}
 
 .flow-now-tag{display:inline-block;background:#0a7a4a;color:#fff;font-weight:700;font-size:12px;line-height:1.3;padding:2px 8px;border-radius:999px;margin:4px 0}
+.eta-maybe-tag{display:inline-block;background:#c47a12;color:#fff;font-weight:700;font-size:12px;line-height:1.3;padding:2px 8px;border-radius:999px;margin:4px 0}
+.eta-maybe-tag.tight{margin:2px 0 0;font-size:11px}
+.leaflet-popup-content .eta-maybe-tag{margin:6px 0}
 .flow-now-tag.tight{margin:2px 0 0;font-size:11px}
 .flow-now-since{font-weight:600;opacity:.9}
 .weak-mon-tag{margin:6px 0 2px;font-size:11px;line-height:1.35;color:#667;font-weight:500}
@@ -246,5 +249,5 @@ body.hid-hot .ui-chip-eta{left:10px}
  .eta-list{max-height:22vh}
  .ui-chip-eta{top:6px;left:48px}
  body.hid-hot .ui-chip-eta{left:6px}
- .flow-now-tag{font-size:11px}
+ .flow-now-tag,.eta-maybe-tag{font-size:11px}
 }

@@ -17,7 +17,7 @@ def hydro_keys(o, found=None):
 # Public allowlists for optional live status files (no names, links, mm, or hydro).
 ALLOW={
     'flowing_now.json': {'schema','updated','ttl_h','items','viewpoint_id','segment_id','flowing','since','until'},
-    'eta_latest.json': {'schema','issued_utc','radar_latest_frame_utc','model','mode','t0','seg','eta_m','lo_m','hi_m','st','use','vp','point','eta_first_wave','eta_lo','eta_hi','lead_h','counts','st1','st2','st3'},
+    'eta_latest.json': {'schema','issued_utc','radar_latest_frame_utc','model','mode','t0','seg','eta_m','lo_m','hi_m','st','use','vp','point','eta_first_wave','eta_lo','eta_hi','lead_h','counts','st1','st2','st3','st4'},
     'weak_monitor.json': {'schema','updated','items','viewpoint_id','segment_id','point','seg','weak'},
     'radar_coverage.json': {'schema','updated','wm','vp'},
     'far_latest.json': {'schema','issued_utc','desert_seg','wm','dm_far','p_far'},

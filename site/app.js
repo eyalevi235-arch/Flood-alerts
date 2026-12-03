@@ -540,7 +540,8 @@ async function loadAlerts(){
   if(a.via==='stream'&&a.stream)card.appendChild(el('div','muted','במעקב דרך: '+txt(a.stream)));
   if(flowing&&FS.appendFlowingTag)FS.appendFlowingTag(card,flowing);
   card.appendChild(el('div',null,'סיכוי: '+Math.round(prob*100)+'% (סף '+Math.round(thrFor(a)*100)+'%) · ודאות: '+(conf[a.confidence]||'—')));
-  if(!flowing&&etaTxt)card.appendChild(el('div','eta-line',etaTxt));
+  if(!flowing&&FS&&FS.appendArrivalLine&&info)FS.appendArrivalLine(card,info);
+  else if(!flowing&&etaTxt)card.appendChild(el('div','eta-line',etaTxt));
   else if(!flowing) card.appendChild(el('div',null,'גל ראשון: '+txt(a.eta_first_wave,'—')+' · שיא: '+txt(a.eta_peak,'—')));
   else if(a.eta_peak) card.appendChild(el('div','muted','שיא: '+txt(a.eta_peak)));
   host.appendChild(card);

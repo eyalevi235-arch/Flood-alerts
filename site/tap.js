@@ -589,7 +589,9 @@ function fillSegment(root, hit, data, tol) {
       if (!flowingHere && typeof FlowStatus!=='undefined'&&FlowStatus.arrivalForSegment) {
         var info = FlowStatus.arrivalForSegment(hit.seg, risk.when, until);
         var etaTxt = FlowStatus.arrivalText(info);
-        if (etaTxt) root.appendChild(el('div', 'eta-line eta-' + (FlowStatus.arrivalKind(info)||'soon'), etaTxt + '. זה זמן ההגעה לנקודה הזו, לא למוצא האגן.'));
+        if (info && info.st === 3 && FlowStatus.appendArrivalLine) {
+          FlowStatus.appendArrivalLine(root, info);
+        } else if (etaTxt) root.appendChild(el('div', 'eta-line eta-' + (FlowStatus.arrivalKind(info)||'soon'), etaTxt + '. זה זמן ההגעה לנקודה הזו, לא למוצא האגן.'));
         else root.appendChild(el('div', 'muted', 'זה זמן ההגעה לנקודה הזו, לא למוצא האגן.'));
       } else if (!flowingHere) {
         var when = until < 0 ? 'לפי ההערכה הגל כבר אמור היה להגיע או לעבור.' : ('צפוי לזרום ' + (until < 1 ? 'בעוד פחות משעה' : ('בעוד ~' + (Math.round(until*10)/10) + ' שעות')) + ' (' + ilClock(risk.when) + ').');
