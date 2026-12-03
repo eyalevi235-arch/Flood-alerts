@@ -496,6 +496,11 @@ function cardEl(v,short){
   links.forEach((pair,i)=>{if(i)line.appendChild(document.createTextNode(' · '));line.appendChild(extLink(pair[0],pair[1]));});
   root.appendChild(line);
  }
+ if(typeof appendForecastOnlyNear==='function'){
+  const lat=num(v.snap_lat)!=null?num(v.snap_lat):num(v.lat);
+  const lon=num(v.snap_lon)!=null?num(v.snap_lon):num(v.lon);
+  appendForecastOnlyNear(root,lat,lon);
+ }
  if(FS&&FS.weakAtVp&&FS.weakAtVp(v.id)&&FS.appendWeakTag)FS.appendWeakTag(root);
  if(!short){
   if(fw.length){
