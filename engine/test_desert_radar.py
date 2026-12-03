@@ -135,6 +135,26 @@ class T(unittest.TestCase):
         for x in compact['from_radar']:
             self.assertIn(x, (0, 1, None))
 
+    def test_radar_up_enum(self):
+        J = self.model_file()
+        compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+        dr.init_source_flags(compact)
+        self.assertEqual(compact['radar_up'][0], None)
+        dr.apply_segments(compact, J, IDS)
+        self.assertEqual(compact['radar_up'][5], 1)     # flagged and p (0.09) above the forecast-only p_base (0.0)
+        self.assertEqual(compact['radar_up'][6], 0)     # covered, not flagged
+        J = self.model_file(); J['desert_seg']['p_base'][5] = 0.088   # flagged, p ~ forecast -> not raised
+        compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+        dr.apply_segments(compact, J, IDS)
+        self.assertEqual(compact['radar_up'][5], 0)
+        os.environ['DESERT_MODEL_MODE'] = 'off'
+        try:
+            compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+            dr.apply_segments(compact, self.model_file(), IDS)
+            self.assertTrue(all(x in (0, None) for x in compact['radar_up']))
+        finally:
+            os.environ.pop('DESERT_MODEL_MODE', None)
+
     def test_status_has_no_values(self):
         st = dr.status('on', 'ok', dict(issue_age_min=23.0, segments=18, basins=2), vm_file())
         self.assertEqual(st['source'], 'icon+radar')

@@ -396,7 +396,7 @@ async function init(){
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
  $('#per').onchange=()=>{loadRisk();if(northL)northL.setStyle(northStyle);};
- Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[],window._fromRadarDe),interactive:false}).addTo(map);raiseOverlays();});
+ Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);window._radarUpDe=parseSourceFlags(sr&&sr.radar_up,sr&&Array.isArray(sr.p)?sr.p.length:0);streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[],window._fromRadarDe),interactive:false}).addTo(map);raiseOverlays();});
  const north=$('#north');
  if(north){
   if(localStorage.north_layer==='0')north.checked=false;

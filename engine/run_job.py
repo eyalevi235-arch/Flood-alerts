@@ -177,6 +177,7 @@ def _main():
             em=[int(round((s['eta']-now).total_seconds()/60)) if s['eta'] is not None else -1 for s in segs_d],
             tp=[int(round(s['tt_p10_s']/60)) if s['tt_p10_s'] is not None else None for s in segs_d],tm=[int(round(s['tt_med_s']/60)) if s['tt_med_s'] is not None else None for s in segs_d])
         compact['from_radar']=[0 if x is not None else None for x in compact['p']]
+        compact['radar_up']=[0 if x is not None else None for x in compact['p']]
         jsave(f'{SITE}/segment_risk.json',compact)
         compact_d=compact; seg_ids={int(x['id']) for x in segs}
         print(f'segments: {len(segs)} scored, {sum(s["prob"]>=DESERT_THR for s in segs)} with prob>={DESERT_THR} ({time.time()-t0:.0f}s)')
