@@ -164,10 +164,11 @@ function parseStored_(cell) {
 
 function hostOk_(endpoint) {
   if (typeof endpoint !== 'string' || endpoint.length < 12 || endpoint.length > 500) return false;
-  var u;
-  try { u = new URL(endpoint); } catch (e) { return false; }
-  if (u.protocol !== 'https:' || u.username || u.password) return false;
-  var h = u.hostname.toLowerCase().replace(/\.$/, '');
+  // Apps Script (V8) has no global URL class, so parse by regex. Host = text after https:// up to a port, path, query or fragment.
+  // '@' is not allowed in the host part, so https://user:pw@host/... never matches (no credentials).
+  var m = /^https:\/\/([^\/?#@:\s]+)(?::\d{1,5})?(?:[\/?#]|$)/i.exec(endpoint);
+  if (!m) return false;
+  var h = m[1].toLowerCase().replace(/\.$/, '');
   if (h === 'fcm.googleapis.com' || h === 'updates.push.services.mozilla.com') return true;
   if (h.length > '.push.apple.com'.length && h.endsWith('.push.apple.com')) return true;
   if (h.length > '.notify.windows.com'.length && h.endsWith('.notify.windows.com')) return true;

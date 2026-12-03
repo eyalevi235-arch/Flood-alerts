@@ -430,7 +430,11 @@ def _push_one(s,a,key,sent,dead):
         if code in (404,410): dead.append(s['push']['endpoint'])
     except Exception as e: print('push error',type(e).__name__)
     return 0
+def push_enabled():
+    """Kill switch: repo variable FLOOD_PUSH_ENABLED (default on). Anything other than 1 stops phone push (set it to 0)."""
+    return os.environ.get('FLOOD_PUSH_ENABLED','1').strip()=='1'
 def notify(A,g=None,now=None):
+    if not push_enabled(): print('push: disabled by FLOOD_PUSH_ENABLED (kill switch)'); return
     key=os.environ.get('VAPID_PRIVATE_KEY'); subs=load_subs()
     if not key or not subs: print(f'push: skipped (key={"set" if key else "missing"}, subscriptions={len(subs)})'); return
     pem=None

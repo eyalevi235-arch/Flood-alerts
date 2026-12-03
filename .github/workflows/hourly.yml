@@ -64,6 +64,8 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_SUB: ${{ vars.VAPID_SUB }}
           SUBSCRIBE_URL: ${{ vars.SUBSCRIBE_URL }}
+          # Phone-push kill switch: repo variable FLOOD_PUSH_ENABLED=0 stops sending (default on = send to registered subscriptions).
+          FLOOD_PUSH_ENABLED: ${{ vars.FLOOD_PUSH_ENABLED || '1' }}
           SUBSCRIPTIONS_URL: ${{ secrets.SUBSCRIPTIONS_URL }}
           SUBSCRIPTIONS_TOKEN: ${{ secrets.SUBSCRIPTIONS_TOKEN }}
           FORECAST_MODEL: icon_seamless
