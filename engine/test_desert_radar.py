@@ -89,6 +89,9 @@ class T(unittest.TestCase):
         dr.apply_segments(compact, J, IDS)
         self.assertEqual(compact['p'][5], 0.35); self.assertEqual(compact['em'][5], 0); self.assertEqual(compact['tp'][5], 40)
         self.assertIsNone(compact['p'][0]); self.assertEqual(compact['src'], 'icon+radar')
+        # No desert_model/dm on this file: copied values are still ICON-engine (from_radar stays 0).
+        self.assertEqual(compact['from_radar'][0], None)
+        self.assertEqual(compact['from_radar'][5], 0)
         R = dict(features=[dict(properties=dict(sid=2, desert=1, risk=0.4, risk_live=0.4, eta_peak_rain='x', error='E')),
                            dict(properties=dict(sid=3, desert=1, risk=0.1, risk_live=0.1)),
                            dict(properties=dict(sid=4, desert=0, risk=0.9, risk_live=0.9)),
@@ -101,6 +104,36 @@ class T(unittest.TestCase):
         self.assertEqual(q[1]['risk'], 0.3)             # VM 0.3 > outlet 0.2
         self.assertEqual(q[2]['risk'], 0.9); self.assertNotIn('src', q[2])   # not a VM desert basin
         self.assertIsNone(q[3]['risk'])
+
+    def test_from_radar_flags(self):
+        J = self.model_file()
+        compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+        dr.init_source_flags(compact)
+        self.assertEqual(compact['from_radar'][0], None)
+        self.assertEqual(compact['from_radar'][5], 0)
+        dr.apply_segments(compact, J, IDS)
+        self.assertEqual(compact['from_radar'][0], None)
+        self.assertEqual(compact['from_radar'][5], 1)   # dm=1, radar model
+        self.assertEqual(compact['from_radar'][6], 1)   # dm=0, covered but not flagged
+        # An existing desert segment the VM left empty keeps ICON / from_radar=0
+        J['desert_seg']['p'][7] = None
+        J['desert_seg']['p_base'][7] = None
+        J['desert_seg']['dm'][7] = None
+        compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+        dr.apply_segments(compact, J, IDS)
+        self.assertEqual(compact['p'][7], 0.05)
+        self.assertEqual(compact['from_radar'][7], 0)
+        # Kill switch: p_base is published, from_radar stays 0
+        os.environ['DESERT_MODEL_MODE'] = 'off'
+        try:
+            compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+            dr.apply_segments(compact, self.model_file(), IDS)
+            self.assertTrue(all(x in (0, None) for x in compact['from_radar']))
+        finally:
+            os.environ.pop('DESERT_MODEL_MODE', None)
+        # Public enum only
+        for x in compact['from_radar']:
+            self.assertIn(x, (0, 1, None))
 
     def test_status_has_no_values(self):
         st = dr.status('on', 'ok', dict(issue_age_min=23.0, segments=18, basins=2), vm_file())
