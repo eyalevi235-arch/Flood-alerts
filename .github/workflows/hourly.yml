@@ -106,7 +106,9 @@ jobs:
           exit 1
       - name: Attach radar-backed flags if published
         if: steps.forecast.outputs.publish == 'true'
-        run: python tools/fetch_segment_radar.py
+        run: |
+          python tools/fetch_segment_radar.py
+          python tools/fetch_eta_latest.py
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         if: steps.forecast.outputs.publish == 'true'
         with: {path: site, include-hidden-files: 'true'}
