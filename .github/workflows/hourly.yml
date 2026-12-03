@@ -96,8 +96,11 @@ jobs:
           # Rebase onto latest main before push. During a rebase, "ours" is
           # upstream and "theirs" is this commit, so --strategy-option=theirs
           # keeps this run's freshly generated state/push_sent.json on conflict.
+          # --autostash: the forecast leaves tracked site/data files unstaged; without
+          # this, pull --rebase fails ("unstaged changes") and the dedupe file never
+          # reaches main, so the same alert can be sent again next hour.
           for i in 1 2 3 4 5; do
-            if git pull --rebase --strategy-option=theirs origin main && git push origin HEAD:main; then
+            if git pull --rebase --autostash --strategy-option=theirs origin main && git push origin HEAD:main; then
               exit 0
             fi
             echo "persist failed (attempt $i/5); retrying..."
