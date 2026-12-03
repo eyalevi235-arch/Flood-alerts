@@ -196,18 +196,40 @@ def use_model(J):
     return promoted(J) and model_mode() == 'on'
 
 
+def init_source_flags(compact):
+    """Public per-segment source enum, parallel to compact['p']: 1 = from the radar model, 0 = ICON/forecast, None = no segment.
+    Boolean/enum only — never rain amounts or grids. Default is forecast (0) for every scored index."""
+    p = compact.get('p') if isinstance(compact, dict) else None
+    if not isinstance(p, list):
+        return []
+    compact['from_radar'] = [0 if x is not None else None for x in p]
+    return compact['from_radar']
+
+
+def _radar_covered(dm, i):
+    return isinstance(dm, list) and 0 <= i < len(dm) and dm[i] in (0, 1)
+
+
 def apply_segments(compact, J, seg_ids):
     """Copy p/lead/em/tp/tm of every segment the VM scored (and that exists here) into this run's compact segment_risk dict
-    (in place). Segments the VM left empty keep this run's ICON value; ids unknown here are skipped."""
+    (in place). Segments the VM left empty keep this run's ICON value; ids unknown here are skipped.
+    from_radar[i] is 1 only when the radar-model decision (use_model and dm in {0,1}) is what was published for that index."""
     ds = J['desert_seg']
     ok_ids = set(seg_ids)
     pv = ds['p'] if (use_model(J) or 'p_base' not in ds) else ds['p_base']
+    fr = compact.get('from_radar')
+    if not isinstance(fr, list) or len(fr) != len(compact['p']):
+        fr = init_source_flags(compact)
+    model = use_model(J)
+    dm = ds.get('dm') if model else None
     for i, p in enumerate(pv):
         if p is None or i not in ok_ids:
             continue
         compact['p'][i] = round(float(p), 3)
         for k in ('lead', 'em', 'tp', 'tm'):
             compact[k][i] = ds[k][i]
+        fr[i] = 1 if (model and _radar_covered(dm, i)) else 0
+    compact['from_radar'] = fr
     compact['src'] = 'icon+radar'
     return compact
 

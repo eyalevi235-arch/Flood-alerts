@@ -176,6 +176,7 @@ def _main():
             lead=[s['lead'] for s in segs_d],
             em=[int(round((s['eta']-now).total_seconds()/60)) if s['eta'] is not None else -1 for s in segs_d],
             tp=[int(round(s['tt_p10_s']/60)) if s['tt_p10_s'] is not None else None for s in segs_d],tm=[int(round(s['tt_med_s']/60)) if s['tt_med_s'] is not None else None for s in segs_d])
+        compact['from_radar']=[0 if x is not None else None for x in compact['p']]
         jsave(f'{SITE}/segment_risk.json',compact)
         compact_d=compact; seg_ids={int(x['id']) for x in segs}
         print(f'segments: {len(segs)} scored, {sum(s["prob"]>=DESERT_THR for s in segs)} with prob>={DESERT_THR} ({time.time()-t0:.0f}s)')
@@ -191,6 +192,7 @@ def _main():
         info=nd.score_all(gN, now); nd_info=info
         geo, compact=nd.write_outputs(info, fe.il(now), now)
         compact['t0']=int(pd.Timestamp(now).tz_localize('UTC').timestamp())
+        compact['from_radar']=[0 if x is not None else None for x in compact['p']]
         jsave(f'{SITE}/risk_nondesert.geojson', geo)
         jsave(f'{SITE}/segment_risk_nondesert.json', compact)
         for b in info['basins'].values():

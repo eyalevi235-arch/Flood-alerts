@@ -502,6 +502,17 @@ function appendRadarMark(root, data, hit) {
   row.appendChild(document.createTextNode('גשם נמדד במכ״ם'));
   root.appendChild(row);
 }
+function forecastOnlyHit(hit, risk) {
+  if (!hit || hit.seg == null || !risk || !isFinite(risk.p)) return false;
+  var region = hit.region === 'north' ? 'north_center' : 'desert';
+  if (typeof atAlertThr === 'function' && !atAlertThr(risk.p, region, risk.sub)) return false;
+  if (typeof forecastOnlyAt === 'function') return forecastOnlyAt(hit.region, hit.seg);
+  return false;
+}
+function appendForecastOnly(root, hit, risk) {
+  if (!forecastOnlyHit(hit, risk)) return;
+  root.appendChild(el('div', 'tap-forecast-only', 'סימון זה מבוסס על תחזית בלבד, ללא נתוני מכ״ם'));
+}
 function shortHours(h) {
   if (h == null || !isFinite(h)) return '';
   if (h < 0) return 'עבר';
@@ -554,9 +565,12 @@ function appendAccuracyBadge(root, data, hit) {
 function fillSegment(root, hit, data, tol) {
   var risk = segRisk(data, hit.seg, hit.region);
   root.appendChild(iconRow(hit, risk));
-  var weakHere = typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg);
-  // Do not show "גשם נמדד במכ״ם" together with the weak-monitoring flag on the same segment.
-  if(!weakHere) appendRadarMark(root, data, hit);
+  var forecastOnly = forecastOnlyHit(hit, risk);
+  appendForecastOnly(root, hit, risk);
+  var radarOff = typeof radarDataLive === 'function' && !radarDataLive();
+  var weakHere = !radarOff && typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg);
+  // Do not show "גשם נמדד במכ״ם" with a forecast-only flag or the weak-monitoring tag.
+  if(!forecastOnly && !weakHere) appendRadarMark(root, data, hit);
   if(typeof FlowStatus!=='undefined'&&FlowStatus.flowingAtSeg){
     var fl=FlowStatus.flowingAtSeg(hit.seg);
     if(fl&&FlowStatus.appendFlowingTag)FlowStatus.appendFlowingTag(root,fl);
@@ -601,7 +615,7 @@ function fillSegment(root, hit, data, tol) {
       root.appendChild(el('div', 'muted', 'אין כרגע סיכוי ממשי לגל בנקודה הזו.'));
     }
   }
-  if (typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg)&&FlowStatus.appendWeakTag) {
+  if (!radarOff && typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg)&&FlowStatus.appendWeakTag) {
     FlowStatus.appendWeakTag(root);
   }
   var regionKey = hit.region === 'north' ? 'north_center' : '';

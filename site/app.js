@@ -62,18 +62,24 @@ function northStyle(f){
  else w=Math.max(1.6,w);
  if(z<=8)w=Math.max(w,above?2.6:2);
  const dash=ndPerennial(pr)?null:'7 5';
- if(above)return {color:col(Math.max(prob,.1)),weight:w,opacity:.95,dashArray:dash,interactive:false};
+ if(above){
+  const faded=forecastOnlyAt('north',id);
+  return {color:col(Math.max(prob,.1)),weight:w,opacity:faded?0.48:0.95,dashArray:dash,interactive:false};
+ }
  return {color:'#1565c0',weight:w,opacity:.85,dashArray:dash,interactive:false};
 }
 // Desert stream lines: same per-segment probability as the tap popup (segment_risk.json p, indexed by segment id; extensions use src_seg).
 // At or above the desert alert threshold the line takes the legend colour (min. yellow) and is a little thicker; below it, today's blue.
-function desertStyle(probs){
+function desertStyle(probs,src){
  return f=>{
   const pr=f.properties||{};
   const id=Number(Number(pr.ext)===1?pr.src_seg:pr.id);
   const p=Number(probs[id]);
   const dash=pr._dash?'6 5':null;
-  if(probs[id]!=null&&Number.isFinite(p)&&p>=DESERT_THR)return {color:col(Math.max(p,.1)),weight:p>=.5?3.4:2.6,opacity:.95,dashArray:dash,interactive:false};
+  if(probs[id]!=null&&Number.isFinite(p)&&p>=DESERT_THR){
+   const faded=forecastOnlyAt('desert',id,src);
+   return {color:col(Math.max(p,.1)),weight:p>=.5?3.4:2.6,opacity:faded?0.48:0.95,dashArray:dash,interactive:false};
+  }
   return {color:'#1565c0',weight:1.6,opacity:.85,dashArray:dash,interactive:false};
  };
 }
@@ -155,6 +161,47 @@ function addRadarAttribution(){
  map.attributionControl.addAttribution('סימון מכ״ם מבוסס על מדידות השירות המטאורולוגי; השירות המטאורולוגי אינו אחראי לתוצרים');
 }
 
+// Per-segment flag source (public 0/1/null or boolean only). 1 = the published flag came from the radar model.
+function parseSourceFlags(arr, n){
+ if(!Array.isArray(arr))return null;
+ const out=new Array(Math.max(n||0, arr.length));
+ for(let i=0;i<arr.length;i++){
+  const v=arr[i];
+  if(v===1||v===true)out[i]=1;
+  else if(v===0||v===false)out[i]=0;
+  else out[i]=null;
+ }
+ return out;
+}
+function radarDataLive(){
+ const s=CFG&&CFG.desert_source;
+ return !!(s&&s.source==='icon+radar'&&s.reason==='ok');
+}
+function applyRadarOffBanner(){
+ const box=document.getElementById('radar-off-banner');
+ if(!box)return;
+ if(radarDataLive()){
+  box.hidden=true;
+  box.textContent='';
+ }else{
+  box.hidden=false;
+  box.textContent='אין כרגע נתוני מכ״ם — המפה מבוססת על תחזית בלבד';
+ }
+}
+// True when a flagged segment's information is from the ICON forecast, not the radar model.
+// Missing from_radar: north/center are always forecast today; desert follows the global radar-live bit.
+function forecastOnlyAt(region,seg,arr){
+ if(seg==null||!isFinite(Number(seg)))return false;
+ const i=Number(seg);
+ const north=(region==='north'||region==='north_center');
+ const src=arr||(north?window._fromRadarNd:window._fromRadarDe);
+ if(Array.isArray(src)){
+  const v=src[i];
+  return v!==1&&v!==true;
+ }
+ return north||!radarDataLive();
+}
+
 async function loadNorth(){
  if(!map)return;
  const gen=++northGen;
@@ -168,8 +215,10 @@ async function loadNorth(){
  if(ext&&Array.isArray(ext.features)){const per={};gj.features.forEach(f=>{const q=f.properties||{};if(ndPerennial(q))per[Number(q.id)]=1;});gj.features=gj.features.concat(ext.features.filter(f=>f.properties&&Number(f.properties.ext)===1).map(f=>{f.properties._srcPer=!!per[Number(f.properties.src_seg)];return f;}));}
  const risk=await jget('data/segment_risk_nondesert.json',null);
  const probs=risk&&Array.isArray(risk.p)?risk.p:[];
+ window._fromRadarNd=parseSourceFlags(risk&&risk.from_radar,probs.length);
  northL=L.geoJSON(gj,{interactive:false,style:northStyle}).addTo(map);
  northL._probs=probs;
+ northL._fromRadar=window._fromRadarNd;
  northL._sub=risk&&Array.isArray(risk.sub)?risk.sub:[];
  northL.setStyle(northStyle);
  raiseOverlays();
@@ -333,6 +382,7 @@ async function init(){
  PREFS=loadPrefs();
  {const nt=CFG.north_alert_thr;if(nt&&typeof nt==='object'){const c=num(nt.center),e=num(nt.ne);if(c!=null&&c>=0.05&&c<=0.9&&e!=null&&e>=0.05&&e<=0.9)NORTH_THR={center:c,ne:e};}}
  {const dt=num(CFG.desert_alert_thr);if(dt!=null&&dt>=0.05&&dt<=0.9)DESERT_THR=dt;try{OWN_THR=JSON.parse(localStorage.prefs||'{}').threshold!=null;}catch(e){}}
+ applyRadarOffBanner();
  map=L.map('map',{zoomControl:false,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120,scrollWheelZoom:true,attributionControl:false}).setView([30.9,35.0],8);
  if(typeof FlowStatus!=='undefined'&&FlowStatus.attach)FlowStatus.attach(map,function(){return VPS;});
  L.control.zoom({position:'bottomleft'}).addTo(map);
@@ -346,7 +396,7 @@ async function init(){
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
  $('#per').onchange=()=>{loadRisk();if(northL)northL.setStyle(northStyle);};
- Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));if(flags)window._radarFlags=flags;addRadarAttribution();streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[]),interactive:false}).addTo(map);raiseOverlays();});
+ Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[],window._fromRadarDe),interactive:false}).addTo(map);raiseOverlays();});
  const north=$('#north');
  if(north){
   if(localStorage.north_layer==='0')north.checked=false;
