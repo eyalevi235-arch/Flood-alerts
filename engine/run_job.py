@@ -117,13 +117,34 @@ def desert_viewpoint_segments(vp,max_m=100):
             if d<=max_m and (best is None or d<best[0]): best=(d,sid)
         if best: out[v.id]=best[1]
     return out
+def _dominant_cap(dr,compact,R,st):
+    """RADAR_DOMINANT_MODE=on: forecast-only desert values (not radar-confirmed) are capped at 20% and published as such."""
+    if not dr.dominant() or compact is None: return
+    try:
+        ns,nb=dr.cap_forecast_only(compact,R)
+        jsave(f'{SITE}/segment_risk.json',compact); jsave(f'{SITE}/risk_live.geojson',R)
+        st['forecast_capped']=dict(segments=ns,basins=nb); print(f'radar dominant: forecast-only values capped at {dr.FORECAST_CAP}: {ns} segments, {nb} basins')
+    except Exception:
+        traceback.print_exc(); print('radar dominant cap failed (values keep the previous rule)')
+def desert_viewpoint_segments_full(vp,max_m=100):
+    """desert_viewpoint_segments (within 100 m) plus, for the viewpoints that have none, the largest segment of the viewpoint's basin
+    (only used to read the radar decision for push / alert capping)."""
+    import desert_radar as _dr
+    out=desert_viewpoint_segments(vp,max_m); bs=_dr.basin_segments(desert_segments())
+    for _,v in vp.iterrows():
+        try:
+            if int(float(v.get('desert') or 0))!=1 or v.id in out: continue
+            k=str(int(float(v.get('basin_sid'))))
+        except (TypeError,ValueError): continue
+        if k in bs: out[v.id]=bs[k]
+    return out
 def desert_radar_step(compact,seg_ids,R,now):
     """Desert outputs from the VM radar run (branch radar-live, fetched by the workflow with git; see engine/desert_radar.py).
     Any problem leaves this run's ICON-only desert files untouched. Duration/fans above were computed from the ICON run on purpose.
     Only probabilities, times and ids are copied; nothing here handles radar grids or rain amounts."""
     import desert_radar as dr
     m=dr.mode(); st=dr.status(m,'off')
-    if m=='off': print('desert radar: off (DESERT_RADAR_MODE=off)'); return st
+    if m=='off': print('desert radar: off (DESERT_RADAR_MODE=off)'); _dominant_cap(dr,compact,R,st); return st
     try:
         J,e=dr.load(os.environ.get('RADAR_LIVE_FILE') or f'{ROOT}/.radar_live/latest.json')
         if J is None: st=dr.status(m,'missing',e)
@@ -136,9 +157,10 @@ def desert_radar_step(compact,seg_ids,R,now):
                 dr.apply_segments(compact,J,seg_ids); jsave(f'{SITE}/segment_risk.json',compact)
                 nb=dr.apply_basins(R,J,compact,desert_outlets()); jsave(f'{SITE}/risk_live.geojson',R)
                 st['basins_updated']=nb
-                if dr.use_model(J): _PROMO['dm']=J['desert_seg']['dm']
+                if dr.use_model(J): _PROMO['dm']=J['desert_seg']['dm']; _PROMO['p']=J['desert_seg']['p']
     except Exception:
         traceback.print_exc(); st=dr.status(m,'error')
+    _dominant_cap(dr,compact,R,st)
     print(f'desert radar: mode={st["mode"]} source={st["source"]} reason={st["reason"]}'+(f' issued={st.get("radar_issued_utc")} segments={st.get("segments")} basins={st.get("basins_updated")}' if st['reason']=='ok' else ''))
     return st
 def _main():
@@ -226,6 +248,28 @@ def _main():
             jsave(f'{SITE}/alerts_latest.json',out,1); print(f'desert model: {na} viewpoint alerts aligned with the line decision')
     except Exception:
         traceback.print_exc(); print('desert alert alignment failed (alerts keep ICON values)')
+    A_push=A_icon; push_seg=None
+    try:
+        import desert_radar as _dr
+        if _dr.dominant():
+            segmap=desert_viewpoint_segments_full(pd.read_csv(f'{ROOT}/data/viewpoints.csv').fillna(''))
+            dmv=_PROMO.get('dm') or []
+            nc=0
+            for a in A:
+                if a.get('region')=='north_center' or not isinstance(a.get('prob'),(int,float)): continue
+                sid=segmap.get(a.get('point'))
+                if not (isinstance(sid,int) and 0<=sid<len(dmv) and dmv[sid] in (0,1)) and a['prob']>_dr.FORECAST_CAP: a['prob']=_dr.FORECAST_CAP; nc+=1
+            if nc: jsave(f'{SITE}/alerts_latest.json',out,1); print(f'radar dominant: {nc} uncovered desert alerts capped at {_dr.FORECAST_CAP}')
+        if _dr.push_follow() and _PROMO.get('dm'):
+            A_push=copy.deepcopy(A_icon)
+            segmap=desert_viewpoint_segments_full(pd.read_csv(f'{ROOT}/data/viewpoints.csv').fillna(''))
+            day=fe.il(now)[:10]
+            cnt=_dr.follow_alerts(A_push,segmap,_PROMO['dm'],_PROMO['p'],_dr.push_uncovered(),day)
+            push_seg=dict(dm=_PROMO['dm'],p=_PROMO['p'],uncovered=_dr.push_uncovered(),day=day); dr_st['push_follow']=cnt
+            print(f'push follows radar decision: {cnt}')
+        elif _dr.push_follow(): print('push follows radar: no radar decision this run -> ICON alerts (unchanged)')
+    except Exception:
+        traceback.print_exc(); print('push follow-radar failed (push keeps ICON alerts)'); A_push=A_icon; push_seg=None
     # static viewpoints.json = viewpoints.csv + historical first waves + current alert (replaces /api/viewpoints).
     # Hydro station ids/names, event counts, peak discharge and station-derived lags stay internal and are never published.
     vp=pd.read_csv(f'{ROOT}/data/viewpoints.csv').fillna(''); fw=pd.read_csv(f'{ROOT}/data/first_wave_times.csv').fillna(''); al={a['point']:a for a in A}; V=[]
@@ -239,7 +283,7 @@ def _main():
     pub=vapid_public()
     jsave(f'{SITE}/config.json',dict(vapid_public=pub,risk_dates=dates,live=out['issued'],subscribe_url=os.environ.get('SUBSCRIBE_URL',''),now=dt.datetime.now(dt.timezone.utc).isoformat(),nd_geom_version='v3e',desert_geom_version='v8p',desert_alert_thr=DESERT_THR,north_alert_thr=north_alert_thr(),desert_source=dr_st,eta_radar=_on('ETA_RADAR_MODE'),weak_monitor=_on('WEAK_MONITOR_MODE')),1)
     nal=sum(a['prob']>=(_north_thr(a) if a.get('region')=='north_center' else DESERT_THR) for a in A); print(f'alerts: {len(A)} points, {nal} over their region threshold (desert {DESERT_THR}, north/center {north_alert_thr()}) (engine {fe.__name__}); risk: {n} basins scored; vapid_public={"secret" if os.environ.get("VAPID_PUBLIC_KEY","").strip() else ("file" if pub else "missing")}; {time.time()-t0:.0f}s')
-    notify(A_icon,g,now); _publish_output(True); return 0
+    notify(A_push,g,now,push_seg); _publish_output(True); return 0
 # Same 60 m cap as site/tap_basin.js NORTH_RESNAP_M / snapToleranceMeters. No zoom on the server.
 NORTH_SNAP_M=60
 _NORTH_SEGS=None
@@ -404,7 +448,7 @@ def push_payload(a):
     name=_clip(a.get('name'),80) or a['point']; nahal=_clip(a.get('nahal'),80) or 'נחל'
     h=a.get('hours_until_first_wave')
     when=f"בעוד ~{_clip(h,8)} שעות" if h is not None else 'בלי שעת הגעה'
-    title=_clip(('הערכה: ' if a.get('estimate') else '')+f"סיכוי גבוה לשיטפון ב{nahal} ({pct}%)",120)
+    title=_clip(('הערכה: ' if a.get('estimate') else '')+(f"המכ״ם רואה גשם · סיכוי לשיטפון ב{nahal} ({pct}%)" if a.get('radar') else f"סיכוי גבוה לשיטפון ב{nahal} ({pct}%)"),120)
     body=_clip(('הערכה בלבד. ' if a.get('estimate') else '')+f"הגל צפוי להגיע לנקודה {name} {when}",240)
     return dict(title=title,body=body,url='./#alerts')
 def prune_remote(endpoints):
@@ -434,7 +478,7 @@ def _push_one(s,a,key,sent,dead):
 def push_enabled():
     """Kill switch: repo variable FLOOD_PUSH_ENABLED (default on). Anything other than 1 stops phone push (set it to 0)."""
     return os.environ.get('FLOOD_PUSH_ENABLED','1').strip()=='1'
-def notify(A,g=None,now=None):
+def notify(A,g=None,now=None,follow=None):
     if not push_enabled(): print('push: disabled by FLOOD_PUSH_ENABLED (kill switch)'); return
     key=os.environ.get('VAPID_PRIVATE_KEY'); subs=load_subs()
     if not key or not subs: print(f'push: skipped (key={"set" if key else "missing"}, subscriptions={len(subs)})'); return
@@ -454,6 +498,9 @@ def notify(A,g=None,now=None):
                 if g is None or now is None: break
                 ca=fe.custom_point_alert(g,now,c)
                 cthr=thr0 if thr0 is not None else (_north_thr(ca) if c.get('region')=='north_center' else DESERT_THR)
+                if ca and follow and c.get('region')!='north_center' and isinstance(c.get('seg'),int):
+                    import desert_radar as _dr
+                    _dr.follow_one(ca,c['seg'],follow['dm'],follow['p'],follow['uncovered'],follow['day'])
                 if not ca or not isinstance(ca.get('prob'),(int,float)) or ca['prob']<cthr: continue
                 n+=_push_one(s,ca,key,sent,dead)
     finally:

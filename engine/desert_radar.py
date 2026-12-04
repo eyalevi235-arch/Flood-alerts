@@ -208,6 +208,29 @@ def init_source_flags(compact):
 
 
 RADAR_UP_EPS = 0.005
+FORECAST_CAP = 0.20   # forecast-only desert values (no radar-confirmed rain) never exceed this (Eyal 4.12.2026)
+
+
+def _flag(name):
+    return os.environ.get(name, 'off').strip().lower() == 'on'
+
+
+def dominant():
+    """RADAR_DOMINANT_MODE=on (repo variable, default off): radar decides the desert percentage. from_radar=1 only where the
+    radar confirmed rain (dm=1); every other desert value is forecast-only: capped at FORECAST_CAP, drawn faded yellow."""
+    return _flag('RADAR_DOMINANT_MODE')
+
+
+def push_follow():
+    """PUSH_FOLLOW_RADAR=on (repo variable, default off): phone push for desert viewpoints and saved points follows the
+    radar decision (dm=1 pushes, dm=0 never) instead of the unaligned ICON alert."""
+    return _flag('PUSH_FOLLOW_RADAR')
+
+
+def push_uncovered():
+    """What push does for desert points the radar model does not cover (outside the 160 km range / no segment): 'none' (default,
+    no alert, approved by Eyal 4.12) or 'icon'."""
+    return 'icon' if os.environ.get('PUSH_NO_RADAR', 'none').strip().lower() == 'icon' else 'none'
 
 
 def _radar_up(ds, i, model, dm):
@@ -217,7 +240,8 @@ def _radar_up(ds, i, model, dm):
         return 0
     pb = ds.get('p_base'); pv = ds.get('p')
     try:
-        return 1 if float(pv[i]) > float(pb[i]) + RADAR_UP_EPS else 0
+        base = min(float(pb[i]), FORECAST_CAP) if dominant() else float(pb[i])
+        return 1 if float(pv[i]) > base + RADAR_UP_EPS else 0
     except (TypeError, ValueError, IndexError):
         return 0
 
@@ -247,7 +271,10 @@ def apply_segments(compact, J, seg_ids):
         compact['p'][i] = round(float(p), 3)
         for k in ('lead', 'em', 'tp', 'tm'):
             compact[k][i] = ds[k][i]
-        fr[i] = 1 if (model and _radar_covered(dm, i)) else 0
+        if dominant():
+            fr[i] = 1 if (model and isinstance(dm, list) and i < len(dm) and dm[i] == 1) else 0
+        else:
+            fr[i] = 1 if (model and _radar_covered(dm, i)) else 0
         ru[i] = _radar_up(ds, i, model, dm)
     compact['from_radar'] = fr
     compact['radar_up'] = ru
@@ -309,6 +336,74 @@ def align_alerts(A, seg_of, dm, thr):
         elif dm[sid] == 0 and pr >= thr:
             a['prob'] = 0.08; n += 1
     return n
+
+
+def cap_forecast_only(compact, R=None, cap=FORECAST_CAP):
+    """RADAR_DOMINANT_MODE: every desert segment value that is not radar-confirmed (from_radar != 1: ICON-only index, radar off or
+    stale, outside the radar range) is limited to `cap`; same for desert basin fill that did not come from the radar model.
+    In place. Returns (segments capped, basins capped)."""
+    ns = nb = 0
+    fr = compact.get('from_radar') if isinstance(compact, dict) else None
+    p = compact.get('p') if isinstance(compact, dict) else None
+    if isinstance(p, list):
+        for i, x in enumerate(p):
+            if x is None or (isinstance(fr, list) and i < len(fr) and fr[i] == 1):
+                continue
+            if x > cap:
+                p[i] = cap; ns += 1
+    for f in (R or {}).get('features') or []:
+        q = f.get('properties') or {}
+        if _int_or_none(q.get('desert')) != 1 or q.get('src') == 'radar':
+            continue
+        for k in ('risk', 'risk_live'):
+            if isinstance(q.get(k), (int, float)) and not isinstance(q.get(k), bool) and q[k] > cap:
+                q[k] = cap
+                if k == 'risk': nb += 1
+    return ns, nb
+
+
+def basin_segments(segs):
+    """{basin sid (str): id of its largest segment}: fallback decision point for a viewpoint without a segment within 100 m."""
+    best = {}
+    for s in segs:
+        k = str(s.get('basin')); a = s.get('area_km2') or 0
+        if k not in best or a > best[k][0]:
+            best[k] = (a, int(s['id']))
+    return {k: v[1] for k, v in best.items()}
+
+
+def follow_one(a, sid, dm, p, uncovered='icon', day=None):
+    """Push copy of one desert alert follows the radar decision of segment `sid`. dm=1 -> prob = published p (>= 0.09), radar
+    wording; dm=0 -> prob 0 (never pushed); no decision (sid None / dm None) -> unchanged ('icon') or 0 ('none'). Returns a code."""
+    if not isinstance(a, dict) or a.get('region') == 'north_center':
+        return 'skip'
+    dv = dm[sid] if (isinstance(sid, int) and isinstance(dm, list) and 0 <= sid < len(dm)) else None
+    if dv is None:
+        if uncovered == 'none':
+            a['prob'] = 0.0; return 'uncovered_none'
+        return 'uncovered_icon'
+    if dv == 1:
+        try:
+            a['prob'] = max(round(float(p[sid]), 3), 0.09)
+        except (TypeError, ValueError, IndexError):
+            a['prob'] = max(a.get('prob') or 0, 0.09)
+        a['radar'] = True
+        if a.get('eta_first_wave') is None and day:
+            a['eta_first_wave'] = f'{day} 00:00'    # de-dup key: one radar push per point and day
+        return 'radar'
+    a['prob'] = 0.0
+    return 'suppressed'
+
+
+def follow_alerts(A, seg_of, dm, p, uncovered='icon', day=None):
+    """Apply follow_one to a list of alerts (in place). seg_of: {viewpoint id: segment id}. Returns {code: count}."""
+    out = {}
+    for a in A:
+        if not isinstance(a, dict):
+            continue
+        c = follow_one(a, seg_of.get(a.get('point')), dm, p, uncovered, day)
+        out[c] = out.get(c, 0) + 1
+    return out
 
 
 def status(mode_, reason, detail=None, J=None):

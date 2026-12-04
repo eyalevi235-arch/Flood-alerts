@@ -155,6 +155,57 @@ class T(unittest.TestCase):
         finally:
             os.environ.pop('DESERT_MODEL_MODE', None)
 
+    def test_radar_dominant(self):
+        os.environ['RADAR_DOMINANT_MODE'] = 'on'
+        try:
+            J = self.model_file()
+            compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+            dr.init_source_flags(compact)
+            dr.apply_segments(compact, J, IDS)
+            self.assertEqual(compact['from_radar'][5], 1)   # dm=1 -> radar-confirmed
+            self.assertEqual(compact['from_radar'][6], 0)   # covered but dm=0 -> not radar-confirmed (forecast-only)
+            # forecast-only values (from_radar != 1) are capped, radar-confirmed ones are not
+            compact['p'][6] = 0.5; compact['p'][5] = 0.6; compact['p'][8] = 0.4
+            R = dict(features=[dict(properties=dict(desert=1, risk=0.5, risk_live=0.5)),
+                               dict(properties=dict(desert=1, risk=0.7, risk_live=0.7, src='radar')),
+                               dict(properties=dict(desert=0, risk=0.9, risk_live=0.9))])
+            ns, nb = dr.cap_forecast_only(compact, R)
+            self.assertEqual(compact['p'][6], 0.2); self.assertEqual(compact['p'][5], 0.6)
+            q = [f['properties'] for f in R['features']]
+            self.assertEqual((q[0]['risk'], q[1]['risk'], q[2]['risk']), (0.2, 0.7, 0.9)); self.assertEqual(nb, 1)
+            self.assertGreaterEqual(ns, 1)
+            # radar_up compares against the capped forecast-only value
+            J = self.model_file(); J['desert_seg']['p_base'][5] = 0.6; J['desert_seg']['p'][5] = 0.25
+            compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+            dr.apply_segments(compact, J, IDS)
+            self.assertEqual(compact['radar_up'][5], 1)     # 0.25 > min(0.6, 0.2)
+        finally:
+            os.environ.pop('RADAR_DOMINANT_MODE', None)
+        # default off: unchanged enum (dm=0 covered -> from_radar 1)
+        compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
+        dr.apply_segments(compact, self.model_file(), IDS)
+        self.assertEqual(compact['from_radar'][6], 1)
+        self.assertFalse(dr.dominant()); self.assertFalse(dr.push_follow()); self.assertEqual(dr.push_uncovered(), 'none')
+
+    def test_push_follow(self):
+        dm = [None, 1, 0, None]; p = [None, 0.31, 0.2, None]
+        a = dict(point='VP01', prob=0.5, eta_first_wave=None); self.assertEqual(dr.follow_one(a, 1, dm, p, 'icon', '2026-12-04'), 'radar')
+        self.assertEqual(a['prob'], 0.31); self.assertTrue(a['radar']); self.assertEqual(a['eta_first_wave'], '2026-12-04 00:00')
+        a = dict(point='VP02', prob=0.7, eta_first_wave='2026-12-04 10:00'); self.assertEqual(dr.follow_one(a, 2, dm, p), 'suppressed')
+        self.assertEqual(a['prob'], 0.0)
+        a = dict(point='VP03', prob=0.7); self.assertEqual(dr.follow_one(a, 3, dm, p, 'icon'), 'uncovered_icon'); self.assertEqual(a['prob'], 0.7)
+        a = dict(point='VP03', prob=0.7); self.assertEqual(dr.follow_one(a, None, dm, p, 'none'), 'uncovered_none'); self.assertEqual(a['prob'], 0.0)
+        a = dict(point='ND1', prob=0.7, region='north_center'); self.assertEqual(dr.follow_one(a, 1, dm, p), 'skip'); self.assertEqual(a['prob'], 0.7)
+        A = [dict(point='VP01', prob=0.5), dict(point='VP02', prob=0.5), dict(point='VP09', prob=0.4)]
+        c = dr.follow_alerts(A, {'VP01': 1, 'VP02': 2}, dm, p)
+        self.assertEqual(c, {'radar': 1, 'suppressed': 1, 'uncovered_icon': 1})
+        # a flagged segment never pushes below 0.09 even if p was lower
+        a = dict(point='VP01', prob=0.5); dr.follow_one(a, 0, [1], [0.087]); self.assertEqual(a['prob'], 0.09)
+
+    def test_basin_segments(self):
+        segs = [dict(id=1, basin='10', area_km2=2), dict(id=2, basin='10', area_km2=9), dict(id=3, basin='11', area_km2=1)]
+        self.assertEqual(dr.basin_segments(segs), {'10': 2, '11': 3})
+
     def test_status_has_no_values(self):
         st = dr.status('on', 'ok', dict(issue_age_min=23.0, segments=18, basins=2), vm_file())
         self.assertEqual(st['source'], 'icon+radar')

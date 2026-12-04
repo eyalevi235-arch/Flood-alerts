@@ -64,7 +64,9 @@ function northStyle(f){
  const dash=ndPerennial(pr)?null:'7 5';
  if(above){
   const faded=forecastOnlyAt('north',id);
-  return {color:col(Math.max(prob,.1)),weight:w,opacity:faded?0.48:0.95,dashArray:dash,interactive:false};
+  // Forecast-only (no radar-confirmed rain): faded and always yellow, never orange/red (Eyal 4.12.2026, also north/center).
+  if(faded)return {color:FORECAST_ONLY_COLOR,weight:Math.min(w,2.6),opacity:0.48,dashArray:dash,interactive:false};
+  return {color:col(Math.max(prob,.1)),weight:w,opacity:0.95,dashArray:dash,interactive:false};
  }
  return {color:'#1565c0',weight:w,opacity:.85,dashArray:dash,interactive:false};
 }
@@ -78,7 +80,9 @@ function desertStyle(probs,src){
   const dash=pr._dash?'6 5':null;
   if(probs[id]!=null&&Number.isFinite(p)&&p>=DESERT_THR){
    const faded=forecastOnlyAt('desert',id,src);
-   return {color:col(Math.max(p,.1)),weight:p>=.5?3.4:2.6,opacity:faded?0.48:0.95,dashArray:dash,interactive:false};
+   // Forecast-only (no radar-confirmed rain): faded and always yellow, never orange/red (Eyal 4.12.2026); red is for radar-seen rain.
+   if(faded)return {color:FORECAST_ONLY_COLOR,weight:2.2,opacity:0.48,dashArray:dash,interactive:false};
+   return {color:col(Math.max(p,.1)),weight:p>=.5?3.4:2.6,opacity:0.95,dashArray:dash,interactive:false};
   }
   return {color:'#1565c0',weight:1.6,opacity:.85,dashArray:dash,interactive:false};
  };
@@ -276,6 +280,7 @@ function loadPrefs(){
 let ALL=null;
 const allAlerts=async()=>ALL||(ALL=await jget(SRC==='demo'?'data/alerts_demo.json':'data/alerts_latest.json',{issued:null,source:null,stub:true,alerts:[]}));
 const norm=x=>String(x||'').replace('נחל ','').trim();
+const FORECAST_ONLY_COLOR='#fdd835';
 const col=p=>p==null?'#bbb':p>=.7?'#7b0000':p>=.5?'#d7301f':p>=.3?'#fc8d59':p>=.1?'#fdd835':'#bbb';
 const fmtH=h=>h==null?'—':h<1?'פחות משעה':`~${Math.round(h)} שעות`;
 function show(p){

@@ -541,7 +541,7 @@ function appendForecastOnlyNear(root, lat, lon) {
 }
 function appendForecastOnly(root, hit, risk) {
   if (!forecastOnlyHit(hit, risk)) return;
-  root.appendChild(el('div', 'tap-forecast-only', 'תחזית בלבד: המכ״ם לא אישר גשם, לכן הקו דהוי. האחוז מגיע מהתחזית.'));
+  root.appendChild(el('div', 'tap-forecast-only', 'תחזית בלבד: המכ״ם לא אישר גשם, לכן הקו דהוי וצהוב. לתחזית משקל נמוך באחוז, והוא לא עולה על כ-20%.'));
 }
 function radarRoleHit(hit, risk) {
   if (!hit || hit.seg == null || !risk || !isFinite(risk.p)) return false;
