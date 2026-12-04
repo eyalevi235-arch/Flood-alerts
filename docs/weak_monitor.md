@@ -27,3 +27,8 @@ The site reads the file only when `config.weak_monitor` is on, which the hourly 
 - Rollback the file: revert the commit that added `site/data/radar_coverage.json`.
 
 The radar decision itself is unchanged. The far-radar 2.5× multiplier (`far_v1`) stays in the VM shadow and is not on the site.
+
+## Desert ids only (4.12.2026)
+`radar_coverage.json` `wm[]` is indexed by DESERT segment id. North/center segments have their own, overlapping ids,
+so the stream popup now looks up weak-monitor, flowing and radar-ETA only for desert hits (`desertSegOf(hit)` in `site/tap.js`).
+Before this, about 30% of north/center streams (964 of 3,247 ids) inherited a desert wm=1 by id collision and showed the tag.
