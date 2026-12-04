@@ -80,6 +80,10 @@ def main():
         ups.setdefault(segs[i]["ds"], []).append(i)
     gaps = []
     base_drawn = {}
+    try:
+        nd_lines = [x["geometry"]["coordinates"] for x in json.load(open("site/data/channel_segments_nondesert.geojson"))["features"]]
+    except OSError:
+        pass
     if a.base:
         base_drawn = {x["properties"]["id"]: x["geometry"]["coordinates"] for x in git_json(a.base, FILES[0])["features"]}
     for i in sorted(jud):
@@ -108,20 +112,34 @@ def main():
             oc = [point_line(base_drawn[i][-1], base_drawn[t]) for t in targets if t in base_drawn and len(set(map(tuple, base_drawn[t]))) > 1]
             old_g = min(oc) if oc else None
         if g > a.max_gap + 1 and not (old_g is not None and (g <= old_g + a.max_gap or old_g >= 150)):  # old_g >= 150: the model link was never geometric
+            # a duplicate trim can end a segment on the neighbouring drawing instead of its own downstream line
+            ex, ey = drawn[i][-1]
+            others = [v for t, v in drawn.items() if t != i] + nd_lines
+            near = min((point_line(drawn[i][-1], v) for v in others if len(v) > 1
+                        and min(c[0] for c in v) - 0.001 <= ex <= max(c[0] for c in v) + 0.001
+                        and min(c[1] for c in v) - 0.001 <= ey <= max(c[1] for c in v) + 0.001), default=1e9)
+            if near <= a.max_gap + 1:
+                continue
             err.append(f"id {i}: junction gap {g:.0f} m to downstream {d}")
     if a.base:
         for f in FILES:
             b = git_json(a.base, f)
-            if [x["properties"]["id"] for x in b["features"]] != [x["properties"]["id"] for x in geo[f]["features"]]:
-                err.append(f"{f}: ids/order changed vs {a.base}")
-            if any(x["properties"] != y["properties"] for x, y in zip(b["features"], geo[f]["features"])):
+            hid = {x["id"] for x in D["segments"] if x.get("hidden")}
+            now = [x["properties"]["id"] for x in geo[f]["features"]]
+            exp = [x["properties"]["id"] for x in b["features"] if x["properties"]["id"] not in hid or x["properties"]["id"] in now]
+            if f.startswith("site/"):
+                exp = [i for i in exp]
+            if now != exp:
+                err.append(f"{f}: ids/order changed vs {a.base} (only hidden duplicates may disappear)")
+            bp = {x["properties"]["id"]: x["properties"] for x in b["features"]}
+            if any(bp.get(x["properties"]["id"]) != x["properties"] for x in geo[f]["features"]):
                 err.append(f"{f}: properties changed vs {a.base}")
         B = git_json(a.base, GZ)
         if [s["id"] for s in B["segments"]] != [s["id"] for s in D["segments"]]:
             err.append("gz: ids/order changed")
         for s0, s1 in zip(B["segments"], D["segments"]):
             for k in s0:
-                if k != "coords_display" and s0[k] != s1.get(k):
+                if k not in ("coords_display", "hidden") and s0[k] != s1.get(k):
                     err.append(f"gz id {s0['id']}: field {k} changed")
     gaps.sort()
     n_big = sum(1 for g in gaps if g > a.max_gap)
