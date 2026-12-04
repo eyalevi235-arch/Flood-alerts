@@ -228,9 +228,9 @@ def push_follow():
 
 
 def push_uncovered():
-    """What push does for desert points the radar model does not cover (outside the 160 km range / no segment): 'icon' (default,
-    unchanged behaviour) or 'none'."""
-    return 'none' if os.environ.get('PUSH_NO_RADAR', 'icon').strip().lower() == 'none' else 'icon'
+    """What push does for desert points the radar model does not cover (outside the 160 km range / no segment): 'none' (default,
+    no alert, approved by Eyal 4.12) or 'icon'."""
+    return 'icon' if os.environ.get('PUSH_NO_RADAR', 'none').strip().lower() == 'icon' else 'none'
 
 
 def _radar_up(ds, i, model, dm):

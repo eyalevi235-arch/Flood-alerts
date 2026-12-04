@@ -185,7 +185,7 @@ class T(unittest.TestCase):
         compact = dict(v=1, p=list(LOCAL_P), lead=[3.0] * N, em=[999] * N, tp=[1] * N, tm=[2] * N)
         dr.apply_segments(compact, self.model_file(), IDS)
         self.assertEqual(compact['from_radar'][6], 1)
-        self.assertFalse(dr.dominant()); self.assertFalse(dr.push_follow()); self.assertEqual(dr.push_uncovered(), 'icon')
+        self.assertFalse(dr.dominant()); self.assertFalse(dr.push_follow()); self.assertEqual(dr.push_uncovered(), 'none')
 
     def test_push_follow(self):
         dm = [None, 1, 0, None]; p = [None, 0.31, 0.2, None]

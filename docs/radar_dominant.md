@@ -11,7 +11,7 @@ Eyal's request: the radar decides; a forecast alone (for example 15 h ahead) mus
 ## Actions side (repo variables, all default off)
 - `RADAR_DOMINANT_MODE=on`: `from_radar=1` only for `dm=1`; every other desert value (ICON-only index, radar off or stale, outside the 160 km range) is capped at 0.20, also desert basin fill and desert alerts without a radar decision; `radar_up` compares with `min(p_base, 0.20)`.
 - `PUSH_FOLLOW_RADAR=on`: phone push for desert viewpoints and saved points on a segment follows the radar decision: `dm=1` pushes with the segment percentage ("המכ״ם רואה גשם"), `dm=0` never pushes. Viewpoints without a segment within 100 m use the largest segment of their basin (35 of 36 desert viewpoints are mapped).
-- `PUSH_NO_RADAR=icon|none` (default icon): desert points without any radar decision (no radar this run, outside range, saved points without a segment) keep the ICON alert, or are silenced with `none`.
+- `PUSH_NO_RADAR=icon|none` (default none, approved by Eyal 4.12): desert points without any radar decision (no radar this run, outside the 160 km range, saved points without a segment) are silenced. `icon` would keep the ICON forecast alert.
 
 ## Site (always on once deployed)
-A forecast-only desert line is faded and yellow; the popup says it is forecast-only and the weight is low.
+A forecast-only line (desert, and also north/center) is faded and yellow, never orange or red; the popup says it is forecast-only and the weight is low.

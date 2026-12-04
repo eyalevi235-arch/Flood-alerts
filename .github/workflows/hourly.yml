@@ -21,9 +21,9 @@ jobs:
       DESERT_MODEL_MODE: ${{ vars.DESERT_MODEL_MODE || 'on' }}
       # Radar-dominant desert values (default off until Eyal approves): on = non-radar-confirmed desert values are capped at 20% and drawn faded yellow.
       RADAR_DOMINANT_MODE: ${{ vars.RADAR_DOMINANT_MODE || 'off' }}
-      # Phone push follows the radar decision for desert points (default off). PUSH_NO_RADAR (icon|none): push for desert points the radar does not cover.
+      # Phone push follows the radar decision for desert points (default off). PUSH_NO_RADAR (none|icon): desert points the radar does not cover (default none = no push, approved by Eyal 4.12).
       PUSH_FOLLOW_RADAR: ${{ vars.PUSH_FOLLOW_RADAR || 'off' }}
-      PUSH_NO_RADAR: ${{ vars.PUSH_NO_RADAR || 'icon' }}
+      PUSH_NO_RADAR: ${{ vars.PUSH_NO_RADAR || 'none' }}
       # North/center alert thresholds per sub-region (model/nondesert_alert_thr.json). 1 (default) = north-east 0.25 / center 0.3;
       # 0 = previous behaviour (0.3 display everywhere, alert = raw >= 0.1934). Set the repo variable ND_SUBREGION_THR to switch.
       ND_SUBREGION_THR: ${{ vars.ND_SUBREGION_THR || '1' }}

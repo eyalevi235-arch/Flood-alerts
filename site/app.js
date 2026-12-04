@@ -64,7 +64,9 @@ function northStyle(f){
  const dash=ndPerennial(pr)?null:'7 5';
  if(above){
   const faded=forecastOnlyAt('north',id);
-  return {color:col(Math.max(prob,.1)),weight:w,opacity:faded?0.48:0.95,dashArray:dash,interactive:false};
+  // Forecast-only (no radar-confirmed rain): faded and always yellow, never orange/red (Eyal 4.12.2026, also north/center).
+  if(faded)return {color:FORECAST_ONLY_COLOR,weight:Math.min(w,2.6),opacity:0.48,dashArray:dash,interactive:false};
+  return {color:col(Math.max(prob,.1)),weight:w,opacity:0.95,dashArray:dash,interactive:false};
  }
  return {color:'#1565c0',weight:w,opacity:.85,dashArray:dash,interactive:false};
 }
