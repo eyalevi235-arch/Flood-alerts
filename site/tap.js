@@ -618,6 +618,12 @@ function appendAccuracyBadge(root, data, hit) {
   root.classList.add('has-acc');
   root.appendChild(el('div', 'tap-acc tap-acc-' + rec.color + ' tap-acc-' + conf, 'זוהו ' + rec.pod + '% מהשיטפונות'));
 }
+// weak_monitor / flowing / radar-ETA arrays are indexed by DESERT segment id. North/center segments have their own,
+// overlapping id space, so a north hit must never be looked up there (it showed the weak-monitor tag on ~30% of north streams).
+function desertSegOf(hit) {
+  if (!hit || hit.seg == null) return null;
+  return (hit.region === 'north' || hit.region === 'north_center') ? null : hit.seg;
+}
 function fillSegment(root, hit, data, tol) {
   var risk = segRisk(data, hit.seg, hit.region);
   root.appendChild(iconRow(hit, risk));
@@ -625,11 +631,11 @@ function fillSegment(root, hit, data, tol) {
   appendForecastOnly(root, hit, risk);
   if (!forecastOnly) appendRadarRole(root, hit, risk);
   var radarOff = typeof radarDataLive === 'function' && !radarDataLive();
-  var weakHere = !radarOff && typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg);
+  var weakHere = !radarOff && typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(desertSegOf(hit));
   // Do not show "גשם נמדד במכ״ם" with a forecast-only flag or the weak-monitoring tag.
   if(!forecastOnly && !weakHere) appendRadarMark(root, data, hit);
   if(typeof FlowStatus!=='undefined'&&FlowStatus.flowingAtSeg){
-    var fl=FlowStatus.flowingAtSeg(hit.seg);
+    var fl=FlowStatus.flowingAtSeg(desertSegOf(hit));
     if(fl&&FlowStatus.appendFlowingTag)FlowStatus.appendFlowingTag(root,fl);
   }
   appendAccuracyBadge(root, data, hit);
@@ -656,9 +662,9 @@ function fillSegment(root, hit, data, tol) {
     if (atAlertThr(prob, hit.region === 'north' ? 'north_center' : 'desert', risk.sub)) appendDuration(root, segDuration(data, hit.seg, hit.region));
     if (prob >= 0.05 && risk.when) {
       var until = risk.lead != null ? risk.lead : (risk.when.getTime() - Date.now()) / 3600000;
-      var flowingHere = typeof FlowStatus!=='undefined'&&FlowStatus.flowingAtSeg&&FlowStatus.flowingAtSeg(hit.seg);
+      var flowingHere = typeof FlowStatus!=='undefined'&&FlowStatus.flowingAtSeg&&FlowStatus.flowingAtSeg(desertSegOf(hit));
       if (!flowingHere && typeof FlowStatus!=='undefined'&&FlowStatus.arrivalForSegment) {
-        var info = FlowStatus.arrivalForSegment(hit.seg, risk.when, until);
+        var info = FlowStatus.arrivalForSegment(desertSegOf(hit), risk.when, until);
         var etaTxt = FlowStatus.arrivalText(info);
         if (info && info.st === 3 && FlowStatus.appendArrivalLine) {
           FlowStatus.appendArrivalLine(root, info);
@@ -672,7 +678,7 @@ function fillSegment(root, hit, data, tol) {
       root.appendChild(el('div', 'muted', 'אין כרגע סיכוי ממשי לגל בנקודה הזו.'));
     }
   }
-  if (!radarOff && typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(hit.seg)&&FlowStatus.appendWeakTag) {
+  if (!radarOff && typeof FlowStatus!=='undefined'&&FlowStatus.weakAtSeg&&FlowStatus.weakAtSeg(desertSegOf(hit))&&FlowStatus.appendWeakTag) {
     FlowStatus.appendWeakTag(root);
   }
   var regionKey = hit.region === 'north' ? 'north_center' : '';
