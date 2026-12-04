@@ -1,0 +1,103 @@
+op,layer,id,keeper_layer,keeper_id,length_m,mean_m,hausdorff_m,resolution
+retire,desert,18,desert,3866,224,11.7,28.8,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,27,desert,8986,198,5.6,18.7,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,53,desert,3894,92,19.6,34.8,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,76,desert,4274,188,7.7,29.8,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,105,desert,7503,72,20.5,29.8,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,221,desert,5559,154,20.6,60.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,669,desert,7920,97,31.9,60.8,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,672,desert,7875,202,10.0,29.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,822,desert,7788,125,33.5,48.6,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,847,desert,4451,189,25.0,35.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,940,desert,6773,336,11.2,59.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,1117,desert,8043,203,3.5,9.5,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+trim,desert,1644,nondesert,537,1650,104.8,397.8,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,1884,desert,5045,793,172.3,389.4,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,2227,desert,9456,559,34.7,72.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,2230,desert,5554,652,144.0,326.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,2492,desert,7231,1459,0.0,0.4,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+trim,desert,2598,desert,10462,1114,147.6,333.3,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,2675,desert,6510,618,1.4,8.2,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,2845,desert,10454,1331,1.5,9.4,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,2895,desert,1123,1267,162.2,182.8,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,2944,nondesert,134,1702,23.0,251.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,2994,desert,7505,817,20.8,42.3,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,3009,desert,3991,332,15.0,26.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,3030,nondesert,11,320,19.3,61.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,3097,desert,10368,1439,0.8,19.5,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,3114,nondesert,19,1372,34.0,246.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,3577,desert,9450,934,222.4,331.0,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,3777,nondesert,1113,1594,51.6,120.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,3784,desert,1558,1495,86.7,151.7,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,3796,desert,4603,224,23.8,84.6,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+trim,desert,3884,nondesert,133,1710,99.9,383.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,4003,desert,7172,375,10.2,60.0,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+trim,desert,4066,nondesert,442,1444,121.9,392.5,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,4193,desert,1297,1026,46.1,84.8,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,4268,desert,6326,110,24.3,50.2,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,4375,desert,9689,1188,180.2,386.7,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,4379,desert,9182,157,34.5,85.5,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,4429,desert,8853,956,119.8,294.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,4446,nondesert,389,2584,30.4,105.4,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,4483,desert,10198,578,141.4,269.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,4527,nondesert,23,860,23.6,86.7,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,4587,desert,2406,1123,244.6,324.2,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,4840,desert,1105,605,1.6,19.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,4932,nondesert,1010,1245,42.4,125.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,4971,desert,6954,218,11.4,29.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,5116,nondesert,576,1632,16.6,137.4,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,5236,nondesert,1113,709,63.4,80.6,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,5313,nondesert,1235,584,103.3,199.6,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,5701,desert,9640,288,0.0,0.0,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,5793,desert,7183,97,5.8,14.6,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,6612,desert,4169,1331,159.7,350.6,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,6995,desert,767,169,26.7,35.2,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,7187,desert,8433,786,186.7,386.3,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,7242,desert,2733,414,3.1,9.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,7537,nondesert,2104,560,26.1,104.8,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,7639,desert,1423,1045,17.5,51.2,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,7657,nondesert,979,903,15.1,59.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,7890,desert,8240,122,12.3,16.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,8096,nondesert,2397,367,11.4,37.5,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,8126,desert,1880,1141,235.9,370.2,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,8204,desert,1880,1386,226.8,365.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,8786,desert,7661,622,136.5,374.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,9296,desert,9835,193,2.5,7.7,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,9303,desert,10169,544,229.0,285.4,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,9700,desert,7062,170,17.6,24.3,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,9749,desert,6722,1230,284.3,361.6,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,9767,desert,6722,1505,136.5,377.6,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,9803,desert,2610,484,37.9,55.5,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+trim,desert,9818,desert,9378,1411,287.7,388.5,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,desert,9835,desert,8241,1506,176.0,350.3,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,10041,desert,10038,145,6.3,14.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,10061,desert,10737,653,170.5,394.3,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,desert,10231,desert,5867,1396,216.9,388.8,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,10367,desert,5495,1427,8.2,123.0,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,10427,desert,10453,1651,0.2,7.5,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,desert,10486,desert,2715,1570,147.8,187.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,small_nd,49,desert,1027,2994,49.1,362.4,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,small_nd,567,desert,776,1428,57.9,293.0,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_nd,2619,desert,376,182,30.8,61.7,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,1066,desert,1066,72,33.9,66.6,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,2619,small_de,2619,60,0.0,0.0,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,7902,desert,7902,117,15.5,21.7,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,5241,desert,5241,1009,19.3,64.3,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,small_de,10443,small_de,1498,2292,43.3,173.3,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,264,desert,264,60,29.8,59.7,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,7632,desert,7632,126,26.2,35.2,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,3572,desert,3572,618,12.0,19.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,small_de,3260,desert,3260,530,43.6,117.2,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,small_de,2684,small_de,2684,73,5.7,11.6,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,small_de,4587,desert,4587,1372,76.8,159.8,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,small_de,958,desert,958,73,34.2,67.3,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,4742,desert,4742,706,25.8,102.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,76,desert,2375,480,14.8,38.9,"fixed by retrace (drifted line kept its own old line, offset corrected)"
+retire,small_de,3101,small_de,3101,193,0.6,3.7,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,5951,desert,5951,178,17.8,25.5,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,10098,desert,10098,89,14.7,27.5,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,2982,desert,2982,465,7.1,12.9,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,530,desert,530,72,8.5,18.0,hidden or trimmed in display by tools/check_duplicate_streams.py
+trim,small_de,7942,desert,7942,1192,29.2,52.1,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,3068,desert,3068,467,24.5,37.8,hidden or trimmed in display by tools/check_duplicate_streams.py
+retire,small_de,4486,desert,4486,87,22.3,46.7,hidden or trimmed in display by tools/check_duplicate_streams.py

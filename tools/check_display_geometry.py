@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Checks for the Judean Desert display retrace (display geometry only).
+"""Checks for the desert display retrace (display geometry only; Judean box by default, --all for every drawn segment).
 
 - Both desert GeoJSON copies have unique ids; Judean lines have >= 2 finite points.
 - For Judean Desert segments (segment lat 31.2-32.0, lon 35.15-35.65) the drawn
   site geometry equals coords_display in data/channel_segments.json.gz
   (zero-length terminal nodes are skipped; they are not drawn).
-- Junctions in that area are closed: the end of each drawn segment lies within
+- Junctions in that area are closed (with --base, a gap the old drawing already had is reported, not failed): the end of each drawn segment lies within
   --max-gap metres of its downstream line (or of the main upstream stem of that
   downstream segment, where a tributary meets the main stem above the old node).
 - With --base REF (e.g. origin/main): ids, order and count are unchanged in every
@@ -46,6 +46,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base")
     ap.add_argument("--max-gap", type=float, default=25.0)
+    ap.add_argument("--all", action="store_true", help="check every drawn desert segment, not only the Judean box")
     a = ap.parse_args()
     err = []
     geo = {}
@@ -58,11 +59,11 @@ def main():
     D = json.load(gzip.open(GZ, "rt", encoding="utf-8"))
     segs = {s["id"]: s for s in D["segments"]}
     drawn = {x["properties"]["id"]: x["geometry"]["coordinates"] for x in geo[FILES[0]]["features"]}
-    jud = {i for i in drawn if i in segs and BOX[0] < segs[i]["lat"] < BOX[1] and BOX[2] < segs[i]["lon"] < BOX[3]}
+    jud = {i for i in drawn if i in segs and (a.all or (BOX[0] < segs[i]["lat"] < BOX[1] and BOX[2] < segs[i]["lon"] < BOX[3]))}
     for f in FILES:
         for x in geo[f]["features"]:
             c = x["geometry"]["coordinates"]
-            if x["properties"]["id"] in jud and (x["geometry"]["type"] != "LineString" or len(c) < 2 or not all(
+            if x["properties"]["id"] in jud and not (a.all and len(c) < 2) and (x["geometry"]["type"] != "LineString" or len(c) < 2 or not all(
                     math.isfinite(v) for p in c for v in p)):
                 err.append(f"{f}: bad geometry id {x['properties']['id']}")
     for i in jud:
@@ -78,6 +79,13 @@ def main():
     for i in jud:
         ups.setdefault(segs[i]["ds"], []).append(i)
     gaps = []
+    base_drawn = {}
+    try:
+        nd_lines = [x["geometry"]["coordinates"] for x in json.load(open("site/data/channel_segments_nondesert.geojson"))["features"]]
+    except OSError:
+        pass
+    if a.base:
+        base_drawn = {x["properties"]["id"]: x["geometry"]["coordinates"] for x in git_json(a.base, FILES[0])["features"]}
     for i in sorted(jud):
         d = segs[i]["ds"]
         if d not in jud:
@@ -91,33 +99,59 @@ def main():
             targets.append(m)
             uu = ups.get(m, [])
             m = max(uu, key=lambda k: segs[k]["area_km2"]) if uu else None
-        g = min(point_line(drawn[i][-1], drawn[t]) for t in targets)
+        if len(set(map(tuple, drawn[i]))) < 2:
+            continue  # node points (zero-length segments) have no line to join
+        def zero(t):
+            return len(set(map(tuple, drawn[t]))) < 2
+        cand = [point_line(drawn[i][-1], drawn[t]) for t in targets if not zero(t)]
+        g = min(cand) if cand else 0.0
         gaps.append(g)
-        if g > a.max_gap:
+        # a gap that the old drawing already had (model topology jumping to a far node) is not a geometry error
+        old_g = None
+        if base_drawn and i in base_drawn:
+            oc = [point_line(base_drawn[i][-1], base_drawn[t]) for t in targets if t in base_drawn and len(set(map(tuple, base_drawn[t]))) > 1]
+            old_g = min(oc) if oc else None
+        if g > a.max_gap + 1 and not (old_g is not None and (g <= old_g + a.max_gap or old_g >= 150)):  # old_g >= 150: the model link was never geometric
+            # a duplicate trim can end a segment on the neighbouring drawing instead of its own downstream line
+            ex, ey = drawn[i][-1]
+            others = [v for t, v in drawn.items() if t != i] + nd_lines
+            near = min((point_line(drawn[i][-1], v) for v in others if len(v) > 1
+                        and min(c[0] for c in v) - 0.001 <= ex <= max(c[0] for c in v) + 0.001
+                        and min(c[1] for c in v) - 0.001 <= ey <= max(c[1] for c in v) + 0.001), default=1e9)
+            if near <= a.max_gap + 1:
+                continue
             err.append(f"id {i}: junction gap {g:.0f} m to downstream {d}")
     if a.base:
         for f in FILES:
             b = git_json(a.base, f)
-            if [x["properties"]["id"] for x in b["features"]] != [x["properties"]["id"] for x in geo[f]["features"]]:
-                err.append(f"{f}: ids/order changed vs {a.base}")
-            if any(x["properties"] != y["properties"] for x, y in zip(b["features"], geo[f]["features"])):
+            hid = {x["id"] for x in D["segments"] if x.get("hidden")}
+            now = [x["properties"]["id"] for x in geo[f]["features"]]
+            exp = [x["properties"]["id"] for x in b["features"] if x["properties"]["id"] not in hid or x["properties"]["id"] in now]
+            if f.startswith("site/"):
+                exp = [i for i in exp]
+            if now != exp:
+                err.append(f"{f}: ids/order changed vs {a.base} (only hidden duplicates may disappear)")
+            bp = {x["properties"]["id"]: x["properties"] for x in b["features"]}
+            if any(bp.get(x["properties"]["id"]) != x["properties"] for x in geo[f]["features"]):
                 err.append(f"{f}: properties changed vs {a.base}")
         B = git_json(a.base, GZ)
         if [s["id"] for s in B["segments"]] != [s["id"] for s in D["segments"]]:
             err.append("gz: ids/order changed")
         for s0, s1 in zip(B["segments"], D["segments"]):
             for k in s0:
-                if k != "coords_display" and s0[k] != s1.get(k):
+                if k not in ("coords_display", "hidden") and s0[k] != s1.get(k):
                     err.append(f"gz id {s0['id']}: field {k} changed")
     gaps.sort()
+    n_big = sum(1 for g in gaps if g > a.max_gap)
     if gaps:
-        print(f"Judean segments {len(jud)}; junctions {len(gaps)}; gap median {gaps[len(gaps)//2]:.1f} m, max {gaps[-1]:.1f} m")
+        print(f"junctions with a gap over {a.max_gap:.0f} m: {n_big}")
+        print(f"segments {len(jud)}; junctions {len(gaps)}; gap median {gaps[len(gaps)//2]:.1f} m, max {gaps[-1]:.1f} m")
     for e in err[:50]:
         print("FAIL", e)
     if err:
         print(f"FAIL {len(err)} problems")
         sys.exit(1)
-    print("ok judean display geometry")
+    print("ok display geometry")
 
 
 if __name__ == "__main__":

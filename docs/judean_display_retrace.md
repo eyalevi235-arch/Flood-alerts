@@ -16,7 +16,7 @@ chords cut across ridges and bends.
 | `site/data/small_streams_de.geojson` | 169 Judean small-stream hint lines (z >= 11) retraced so they meet the new lines |
 | `site/data/channel_extensions_desert.geojson` | first vertex of 11 terminal extensions moved to the new terminal end (the overlapping head is cut) |
 | `site/sw.js` | cache `flood-v76` |
-| `tools/check_judean_display_geometry.py` | check: ids/order/properties unchanged, `coords` unchanged, site = coords_display, junction gaps <= 25 m |
+| `tools/check_display_geometry.py` | check: ids/order/properties unchanged, `coords` unchanged, site = coords_display, junction gaps <= 25 m |
 
 The 5 zero-length terminal nodes (ids 1, 7, 8, 10, 13) are left as they are.
 
