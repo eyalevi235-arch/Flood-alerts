@@ -541,7 +541,10 @@ function appendForecastOnlyNear(root, lat, lon) {
 }
 function appendForecastOnly(root, hit, risk) {
   if (!forecastOnlyHit(hit, risk)) return;
-  root.appendChild(el('div', 'tap-forecast-only', 'תחזית בלבד: המכ״ם לא אישר גשם, לכן הקו דהוי וצהוב. לתחזית משקל נמוך באחוז, והוא לא עולה על כ-20%.'));
+  var foTxt = (hit.region === 'north' || hit.region === 'north_center')
+    ? 'תחזית בלבד: אין אישור מכ״ם, לכן הקו דהוי וצהוב.'
+    : 'תחזית בלבד: המכ״ם לא אישר גשם, לכן הקו דהוי וצהוב. לתחזית משקל נמוך באחוז, והוא לא עולה על כ-20%.';
+  root.appendChild(el('div', 'tap-forecast-only', foTxt));
 }
 function radarRoleHit(hit, risk) {
   if (!hit || hit.seg == null || !risk || !isFinite(risk.p)) return false;
