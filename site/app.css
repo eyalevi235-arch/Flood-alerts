@@ -15,7 +15,7 @@ header small{font-weight:400;opacity:.8;font-size:12px;margin-inline-start:auto}
 }
 main{position:relative;flex:1 1 auto;min-height:0;overflow:auto;margin-bottom:112px}
 #map{position:absolute;inset:0}
-.radar-off-banner{position:absolute;top:0;left:0;right:0;z-index:550;margin:0;padding:8px 12px;background:#f3b230;color:#3a2500;font-size:13px;font-weight:700;line-height:1.35;text-align:center;box-shadow:0 1px 4px #0003;pointer-events:none}
+.radar-off-banner{flex:none;position:relative;z-index:500;margin:0;padding:8px 12px;background:#f3b230;color:#3a2500;font-size:13px;font-weight:700;line-height:1.35;text-align:center;box-shadow:none;border-bottom:1px solid #d9a01c}
 .radar-off-banner[hidden]{display:none}
 @media (max-width:599px){.radar-off-banner{font-size:12px;padding:7px 10px}}
 .tap-forecast-only{margin:0 0 8px;padding:7px 9px;background:#fff3d0;color:#5a3a00;border:1px solid #e0b84a;border-radius:8px;font-size:12px;font-weight:700;line-height:1.35}
