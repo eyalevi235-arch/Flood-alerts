@@ -823,7 +823,7 @@ async function appendMyPointAlerts(host) {
   list.forEach(function (p) {
     if (p.out_of_coverage) {
       var gap = el('div', 'card');
-      gap.appendChild(el('h3', null, txt(p.name, 'הנקודה שלי')));
+      gap.appendChild(el('h2', null, txt(p.name, 'הנקודה שלי')));
       gap.appendChild(el('div', null, 'מחוץ לאזור הכיסוי'));
       gap.appendChild(el('div', 'muted', 'אין ערוץ צפון/מרכז בטווח ההצמדה, אז אין סיכוי ואין התראה לנקודה הזו.'));
       host.appendChild(gap);
@@ -834,7 +834,7 @@ async function appendMyPointAlerts(host) {
     var prop = onChannel ? null : (bySid[String(p.sid)] || {});
     var prob = onChannel ? (risk && isFinite(risk.p) ? risk.p : null) : parseRisk(prop && prop.risk);
     var card = el('div', 'card al' + (prob != null && prob >= 0.5 ? ' hi' : prob != null && prob >= 0.3 ? ' mid' : ''));
-    card.appendChild(el('h3', null, txt(p.name, 'הנקודה שלי') + (prob != null && prob >= (p.region === 'north_center' && typeof thrFor === 'function' ? thrFor({region: 'north_center', sub: onChannel && risk ? risk.sub : (data.northSub ? data.northSub[String(p.sid)] : null)}) : (PREFS && PREFS.threshold || 0.3)) ? ' · סיכוי מעל הסף' : '')));
+    card.appendChild(el('h2', null, txt(p.name, 'הנקודה שלי') + (prob != null && prob >= (p.region === 'north_center' && typeof thrFor === 'function' ? thrFor({region: 'north_center', sub: onChannel && risk ? risk.sub : (data.northSub ? data.northSub[String(p.sid)] : null)}) : (PREFS && PREFS.threshold || 0.3)) ? ' · סיכוי מעל הסף' : '')));
     card.appendChild(el('div', 'muted', onChannel ? (p.region === 'north_center' ? 'מודל צפון/מרכז — פחות מדויק, מבוסס תחנות הידרומטריות' : 'נקודה על ערוץ. ההגעה היא הערכה לקצה המקטע.') : 'נקודה שאינה על ערוץ מסומן. ההערכה היא לפי האגן.'));
     card.appendChild(el('div', null, (onChannel ? 'סיכוי בנקודה: ' : 'סיכוי באגן: ') + (prob == null ? '—' : Math.round(prob * 100) + '% · ' + riskClass(prob))));
     if (onChannel && risk.tm != null) card.appendChild(el('div', 'muted', 'זמן זרימה משוער עד לקצה המקטע: ' + fmtHours(risk.tm / 60) + '.'));

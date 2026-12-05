@@ -286,7 +286,7 @@ const fmtH=h=>h==null?'—':h<1?'פחות משעה':`~${Math.round(h)} שעות`
 function show(p){
  if(!PAGES.includes(p))p='map';
  document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+ document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.p===p;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
  location.hash=p;
  if(p==='map'&&map)setTimeout(()=>map.invalidateSize(),50);
  if(p==='alerts')loadAlerts();
@@ -390,7 +390,9 @@ async function init(){
  applyRadarOffBanner();
  map=L.map('map',{zoomControl:false,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120,scrollWheelZoom:true,attributionControl:false}).setView([30.9,35.0],8);
  if(typeof FlowStatus!=='undefined'&&FlowStatus.attach)FlowStatus.attach(map,function(){return VPS;});
- L.control.zoom({position:'bottomleft'}).addTo(map);
+ L.control.zoom({position:'bottomleft',zoomInTitle:'הגדלת התצוגה',zoomOutTitle:'הקטנת התצוגה'}).addTo(map);
+ // Leaflet's popup close button is labelled in English; keep screen readers in Hebrew.
+ map.on('popupopen',e=>{const c=e.popup&&e.popup._closeButton;if(c){c.setAttribute('aria-label','סגירת החלונית');c.title='סגירת החלונית';}});
  addLocateControl();
  L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
  addNameAttribution(map);
@@ -466,7 +468,7 @@ const fav=id=>PREFS.points.includes(id);
 function cardEl(v,short){
  const c=v.current||{};const fw=Array.isArray(v.first_waves)?v.first_waves.slice(0,12):[];
  const root=el('div',short?'card tight':'card');
- const star=el('button','star'+(fav(v.id)?' on':''),'★');star.type='button';
+ const star=el('button','star'+(fav(v.id)?' on':''),'★');star.type='button';star.setAttribute('aria-label','מועדף: '+txt(v.name_he,'נקודה'));star.setAttribute('aria-pressed',fav(v.id)?'true':'false');
  star.addEventListener('click',()=>toggleFav(String(v.id||'')));
  root.appendChild(star);
  if(fav(v.id)&&!short){
@@ -474,7 +476,7 @@ function cardEl(v,short){
   off.addEventListener('click',()=>cancelPointAlerts(String(v.id||'')));
   root.appendChild(off);
  }
- root.appendChild(el('h3',null,txt(v.name_he,'נקודה')));
+ root.appendChild(el(short?'h3':'h2',null,txt(v.name_he,'נקודה')));
  const bits=[txt(v.nahal),txt(v.region)];
  if(v.basin_name)bits.push('אגן: '+txt(v.basin_name));
  const up=num(v.upstream_km2);if(up!=null)bits.push(Math.round(up)+' קמ"ר');
@@ -597,7 +599,7 @@ async function loadAlerts(){
   const info=FS&&FS.arrivalForViewpoint?FS.arrivalForViewpoint({id:a.point,current:a}):null;
   const etaTxt=FS&&FS.arrivalText?FS.arrivalText(info):'';
   const title=a.alert?`סיכוי גבוה לשיטפון ב${txt(a.nahal)} בנקודה "${txt(a.name)}"`:`${txt(a.name)} – אין התראה`;
-  card.appendChild(el('h3',null,title));
+  card.appendChild(el('h2',null,title));
   if(a.via==='stream'&&a.stream)card.appendChild(el('div','muted','במעקב דרך: '+txt(a.stream)));
   if(flowing&&FS.appendFlowingTag)FS.appendFlowingTag(card,flowing);
   card.appendChild(el('div',null,'סיכוי: '+Math.round(prob*100)+'% (סף '+Math.round(thrFor(a)*100)+'%) · ודאות: '+(conf[a.confidence]||'—')));
@@ -677,7 +679,9 @@ async function testPush(){
  $('#pst').textContent='הוצגה התראת בדיקה מקומית. התראות אמיתיות נשלחות רק מהבדיקה השעתית.';
 }
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.p)));
-$('#gate-ok').addEventListener('click',()=>{if($('#gate-hide').checked){try{localStorage.hide_disclaimer_v2='1';}catch(e){}}$('#gate').hidden=true;});
+$('#gate-ok').addEventListener('click',()=>{if($('#gate-hide').checked){try{localStorage.hide_disclaimer_v2='1';}catch(e){}}$('#gate').hidden=true;const m=$('#main');if(m)m.focus();});
+// Accessibility: the first-visit dialog is modal, so keep Tab inside it and give it initial focus.
+$('#gate').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...$('#gate').querySelectorAll('a[href],button,input')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!f.length)return;const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 $('#add-stream').addEventListener('click',addStream);
 $('#enable-push').addEventListener('click',()=>enablePush());
 $('#test-push').addEventListener('click',()=>testPush());
@@ -759,6 +763,7 @@ setInstallUi();
 // Gate starts hidden in HTML (no flash for users who already accepted); shown only if not yet accepted. Closes only via #gate-ok.
 // Old ack_disclaimer_v1 is ignored on purpose: shown every visit unless "don't show again" was checked.
 $('#gate').hidden=(()=>{try{return localStorage.hide_disclaimer_v2==='1';}catch(e){return false;}})();
+if(!$('#gate').hidden){const ok=$('#gate-ok');if(ok)ok.focus();}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js');
 init();
 
