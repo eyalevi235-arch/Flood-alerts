@@ -764,7 +764,26 @@ setInstallUi();
 // Old ack_disclaimer_v1 is ignored on purpose: shown every visit unless "don't show again" was checked.
 $('#gate').hidden=(()=>{try{return localStorage.hide_disclaimer_v2==='1';}catch(e){return false;}})();
 if(!$('#gate').hidden){const ok=$('#gate-ok');if(ok)ok.focus();}
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js');
+if('serviceWorker'in navigator){
+ navigator.serviceWorker.register('./sw.js').then(reg=>{
+  const ping=()=>reg.update();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')ping();});
+  window.addEventListener('focus',ping);
+  setInterval(ping,60*1000);
+ });
+ // Attach after the first SW is ready, so a first visit does not reload, but a later update does (once).
+ navigator.serviceWorker.ready.then(()=>{
+  // Wait so the first claim (new visitor) is not treated as an update.
+  setTimeout(()=>{
+   let refreshing=false;
+   navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(refreshing)return;
+    refreshing=true;
+    location.reload();
+   });
+  },2000);
+ });
+}
 init();
 
 // Display only: a feature with properties.dash=[i,j] draws vertices i..j dashed (e.g. 10754 across the evaporation ponds). Engine/tap geometry is untouched.
