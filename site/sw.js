@@ -1,12 +1,20 @@
-const C='flood-v85',SHELL=['./','./index.html','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
+const C='flood-v86',SHELL=['./','./index.html','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const c=await caches.open(C);
+ await Promise.all(SHELL.map(async u=>{
+  const r=await fetch(u,{cache:'no-cache'});
+  if(!r.ok)throw new Error('sw shell '+u);
+  await c.put(u,r);
+ }));
+ await self.skipWaiting();
+})()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Same-origin only. Basemap tiles stay a direct browser request so the provider sees the page referrer.
 self.addEventListener('fetch',e=>{
  if(e.request.method!='GET')return;
  const url=new URL(e.request.url);
  if(url.origin!==self.location.origin)return;
- e.respondWith(fetch(e.request).then(r=>{const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request)));
+ e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request)));
 });
 self.addEventListener('push',e=>{
  let title='התראת שיטפון',body='';
