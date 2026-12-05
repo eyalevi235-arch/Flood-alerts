@@ -9,14 +9,16 @@
 <link rel="stylesheet" href="./app.css">
 <script src="./vendor/leaflet.js"></script>
 </head><body>
-<div id="gate" class="gate" hidden>
+<a class="skip" href="#main">דלג לתוכן הראשי</a>
+<div id="gate" class="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-title">
  <div class="card">
-  <h2>לפני שמשתמשים</h2>
+  <h2 id="gate-title">לפני שמשתמשים</h2>
   <p>זהו כלי עזר ניסיוני. הוא אינו מערכת התרעה רשמית, ואינו מחליף הנחיות של פיקוד העורף, רשות הטבע והגנים או השירות המטאורולוגי.</p>
   <p>אין להיכנס לנחל כשיש בו זרימה. ההתראות עלולות להיות שגויות או חסרות.</p>
   <p class="muted">פרטיות: כפתור «המיקום שלי» במפה מציג את המיקום אצלכם במכשיר בלבד, ואינו נשלח לשום מקום. במכשיר נשמרים הנקודות והנחלים שבחרתם וסף ההתראה. אם מפעילים התראות, נשמרת גם הרשמת ה-Push. דיווח שיטפון שולח מיקום, שעת דיווח ותמונה לגיליון פרטי של בעל האתר (לא למאגר הציבורי). התמונות עשויות לשמש לשיפור המודל. שם וטלפון לא נדרשים. ספירת ביקורים אנונימית (GoatCounter), ללא עוגיות וללא פרטים אישיים.</p>
+  <p class="muted legal-in-gate">מידע מלא: <a href="./privacy.html">מדיניות פרטיות</a> · <a href="./terms.html">תנאי שימוש</a> · <a href="./accessibility.html">הצהרת נגישות</a> · <a href="./credits.html">קרדיטים ורישיונות</a></p>
   <p class="muted">שמות ומסלולי הנחלים: <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">© OpenStreetMap contributors</a> (ODbL), GeoNames (CC BY 4.0), Wikidata (CC0).</p>
-  <p class="muted"><a href="https://open-meteo.com/" rel="noopener" target="_blank">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>), כולל מודלי DWD ICON ו-ECMWF דרך Open-Meteo.</p>
+  <p class="muted"><a href="https://open-meteo.com/" rel="noopener" target="_blank" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>), כולל מודלי DWD ICON ו-ECMWF דרך Open-Meteo.</p>
   <p class="muted">החישוב עשוי להסתמך בין השאר על נתוני מכ״ם ותחנות מטאורולוגיות שמקורם ב<a href="https://ims.gov.il/he/ObservationDataAPI" rel="noopener" target="_blank">שירות המטאורולוגי לישראל</a>. השירות המטאורולוגי אינו נושא באחריות לתחזיות או להסתברויות המוצגות כאן, שהן עיבוד עצמאי של הפרויקט.</p>
   <p class="muted">נתוני אימון למודל המדבר: <a href="https://chrsdata.eng.uci.edu/" rel="noopener" target="_blank">PDIR-Now</a> (CHRS, University of California, Irvine); <a href="https://power.larc.nasa.gov/" rel="noopener" target="_blank">NASA POWER</a>.</p>
   <label class="gate-cb" for="gate-hide"><input type="checkbox" id="gate-hide"> <span>אל תציג הודעה זאת יותר</span></label>
@@ -36,47 +38,48 @@
   </div>
  </form>
 </div>
-<header><span>🌊 שיטפון בדרך</span><small id="hdr"></small></header>
+<header><h1><span aria-hidden="true">🌊</span> שיטפון בדרך</h1><small id="hdr"></small></header>
 <p class="ims-credit" id="ims-credit"><a class="ims-credit-full" href="https://ims.gov.il/he/ObservationDataAPI" rel="noopener" target="_blank">החישוב עשוי להסתמך בין השאר על נתוני מכ״ם ותחנות מטאורולוגיות שמקורם בשירות המטאורולוגי לישראל. השירות המטאורולוגי אינו נושא באחריות לתחזיות או להסתברויות המוצגות כאן, שהן עיבוד עצמאי של הפרויקט.</a><a class="ims-credit-short" href="https://ims.gov.il/he/ObservationDataAPI" rel="noopener" target="_blank">מקור אפשרי לנתוני מכ״ם ותחנות: השירות המטאורולוגי לישראל, שאינו נושא באחריות לתחזיות האתר.</a></p>
-<main>
-<section id="p-map" class="page on"><div id="radar-off-banner" class="radar-off-banner" hidden role="status" aria-live="polite"></div><div id="map"></div>
+<main id="main" tabindex="-1">
+<section id="p-map" class="page on"><div id="radar-off-banner" class="radar-off-banner" hidden role="status" aria-live="polite"></div><div id="map" role="region" aria-label="מפת נחלים. אותו מידע זמין גם כרשימה בלשוניות נקודות והתראות"></div>
  <div id="map-toast" class="map-toast" hidden role="status" aria-live="polite"></div>
- <div class="ctl" id="ctl">רקע: <select id="base"><option value="topo">טופוגרפיה</option><option value="sat">לוויין</option></select><br><span class="muted" id="fc-label">תחזית 48 שעות</span><br><label><input type="checkbox" id="basins"> אגני ניקוז</label><br><label><input type="checkbox" id="per" checked> הצג נחלי איתן</label><br><label><input type="checkbox" id="north" checked> נחלי צפון ומרכז</label><div class="muted snap-hint" id="snap-hint">לחיצה עד 300 מ׳ מערוץ מסומן פותחת את חלונית הנחל הקרוב. מחוץ לאזור הכיסוי אין תחזית.</div></div>
+ <div class="ctl" id="ctl"><label for="base">רקע:</label> <select id="base"><option value="topo">טופוגרפיה</option><option value="sat">לוויין</option></select><br><span class="muted" id="fc-label">תחזית 48 שעות</span><br><label><input type="checkbox" id="basins"> אגני ניקוז</label><br><label><input type="checkbox" id="per" checked> הצג נחלי איתן</label><br><label><input type="checkbox" id="north" checked> נחלי צפון ומרכז</label><div class="muted snap-hint" id="snap-hint">לחיצה עד 300 מ׳ מערוץ מסומן פותחת את חלונית הנחל הקרוב. מחוץ לאזור הכיסוי אין תחזית.</div></div>
  <div class="legend" id="legend"><b>סיכוי לשיטפון</b><br><i class="sw sw-70"></i>≥70%<br><i class="sw sw-50"></i>50–70%<br><i class="sw sw-30"></i>30–50%<br><i class="sw sw-10"></i>10–30%<br><i class="sw sw-low"></i>&lt;10%<br><i class="sw sw-north"></i>מתחת לסף<br><i class="sw sw-pt"></i>נקודת תצפית<br><i class="sw sw-flow"></i>זורם עכשיו<br>קו מלא = המכ״ם ראה גשם · האחוז משלב תחזית ומכ״ם<br>קו דהוי וצהוב = תחזית בלבד (משקל נמוך)<br><span id="wm-legend" hidden>תגית «ניטור חלש» = המכ״ם רואה גרוע כאן<br></span><b>צפון/מרכז</b><br>איתן רצוף · אכזב מקווקו</div><div class="hot" id="hot"><b>נחלים מעל 70%</b><div id="hot-list" class="hot-list"><div class="muted">טוען…</div></div></div>
  <div class="eta-panel" id="eta"><b>זמני הגעה</b><div id="eta-list" class="eta-list"><div class="muted">טוען…</div></div></div></section>
-<section id="p-points" class="page"><input id="q" class="search" placeholder="חיפוש נקודה או נחל…"><div id="unsub-msg" class="muted"></div><div id="plist"></div></section>
+<section id="p-points" class="page"><input id="q" class="search" placeholder="חיפוש נקודה או נחל…" aria-label="חיפוש נקודה או נחל" type="search"><div id="unsub-msg" class="muted" role="status"></div><div id="plist"></div></section>
 <section id="p-alerts" class="page"><div id="alist"></div></section>
 <section id="p-set" class="page">
  <div class="card share-card">
-  <h3>שיתוף והתקנה</h3>
+  <h2>שיתוף והתקנה</h2>
   <div class="share-actions">
    <button type="button" class="btn" id="share-site">שיתוף האתר</button>
    <button type="button" class="btn alt" id="install-app">הוספה למסך הבית</button>
   </div>
-  <p id="share-status" class="muted" hidden></p>
+  <p id="share-status" class="muted" hidden role="status"></p>
   <a id="share-wa" class="btn alt share-wa" hidden rel="noopener" target="_blank">שיתוף בוואטסאפ</a>
-  <p id="install-hint" class="muted" hidden></p>
+  <p id="install-hint" class="muted" hidden role="status"></p>
  </div>
+ <div class="card"><h2>נגישות, פרטיות ותנאים</h2><ul class="legal-links"><li><a href="./accessibility.html">הצהרת נגישות</a></li><li><a href="./privacy.html">מדיניות פרטיות</a></li><li><a href="./terms.html">תנאי שימוש והבהרה משפטית</a></li><li><a href="./credits.html">קרדיטים ורישיונות</a></li></ul></div>
  <div class="card"><button type="button" class="editor-row" id="open-editor">🔒 עורך נחלים</button></div>
- <div class="card"><h3>הנקודות שלי</h3><div id="mypoints" class="muted">הקישו על המפה ושמרו נקודה. היא תיכנס להתראות.</div></div>
- <div class="card"><h3>מועדפים</h3><div id="favs" class="muted"></div><div class="muted">מוסיפים מועדפים בכוכב ⭐ בכרטיס הנקודה.</div>
- <p>הוספת נחל שלם: <input id="snew" class="stream-input" placeholder="למשל: נחל צין"> <button type="button" class="btn" id="add-stream">הוסף</button></p></div>
- <div class="card"><h3>סף התראה: <span id="thv"></span>%</h3><input type="range" id="th" min="5" max="90" step="5"><div class="muted">התראה תישלח כשהסיכוי לשיטפון בנקודה מועדפת עובר את הסף.</div></div>
- <div class="card"><h3>התראות לטלפון</h3><button type="button" class="btn" id="enable-push">הפעל התראות במכשיר הזה</button> <button type="button" class="btn alt" id="test-push">שלח בדיקה</button> <button type="button" class="btn alt" id="unsubscribe-all">בטל את כל ההתראות</button><div id="pst" class="muted"></div>
+ <div class="card"><h2>הנקודות שלי</h2><div id="mypoints" class="muted">הקישו על המפה ושמרו נקודה. היא תיכנס להתראות.</div></div>
+ <div class="card"><h2>מועדפים</h2><div id="favs" class="muted"></div><div class="muted">מוסיפים מועדפים בכוכב ⭐ בכרטיס הנקודה.</div>
+ <p>הוספת נחל שלם: <input id="snew" class="stream-input" placeholder="למשל: נחל צין" aria-label="שם נחל להוספה"> <button type="button" class="btn" id="add-stream">הוסף</button></p></div>
+ <div class="card"><h2 id="th-title">סף התראה: <span id="thv"></span>%</h2><input type="range" id="th" min="5" max="90" step="5" aria-labelledby="th-title"><div class="muted">התראה תישלח כשהסיכוי לשיטפון בנקודה מועדפת עובר את הסף.</div></div>
+ <div class="card"><h2>התראות לטלפון</h2><button type="button" class="btn" id="enable-push">הפעל התראות במכשיר הזה</button> <button type="button" class="btn alt" id="test-push">שלח בדיקה</button> <button type="button" class="btn alt" id="unsubscribe-all">בטל את כל ההתראות</button><div id="pst" class="muted" role="status"></div>
  <div class="muted">באייפון: יש להוסיף קודם את האתר למסך הבית (שיתוף ← "הוסף למסך הבית").</div>
- <p class="muted">פרטיות: כפתור «המיקום שלי» במפה מציג את המיקום אצלכם במכשיר בלבד, ואינו נשלח לשום מקום. נשמרים הרשמת ה-Push, הנקודות או הנחלים שנבחרו, וסף ההתראה. דיווח שומר מיקום, שעה ותמונה אצל בעל האתר בלבד. התמונות עשויות לשמש לשיפור המודל. אין חובה למסור שם או טלפון. ספירת ביקורים אנונימית (GoatCounter), ללא עוגיות וללא פרטים אישיים.</p>
+ <p class="muted">פרטיות: כפתור «המיקום שלי» במפה מציג את המיקום אצלכם במכשיר בלבד, ואינו נשלח לשום מקום. נשמרים הרשמת ה-Push, הנקודות או הנחלים שנבחרו, וסף ההתראה. דיווח שומר מיקום, שעה ותמונה אצל בעל האתר בלבד. התמונות עשויות לשמש לשיפור המודל. אין חובה למסור שם או טלפון. ספירת ביקורים אנונימית (GoatCounter), ללא עוגיות וללא פרטים אישיים. <a href="./privacy.html">מדיניות הפרטיות המלאה</a>.</p>
  <p class="muted">שמות ומסלולי הנחלים: <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">© OpenStreetMap contributors</a> (ODbL), GeoNames (CC BY 4.0), Wikidata (CC0).</p>
- <p class="muted"><a href="https://open-meteo.com/" rel="noopener" target="_blank">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>), כולל מודלי DWD ICON ו-ECMWF דרך Open-Meteo.</p>
+ <p class="muted"><a href="https://open-meteo.com/" rel="noopener" target="_blank" lang="en">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>), כולל מודלי DWD ICON ו-ECMWF דרך Open-Meteo.</p>
  <p class="muted">החישוב עשוי להסתמך בין השאר על נתוני מכ״ם ותחנות מטאורולוגיות שמקורם ב<a href="https://ims.gov.il/he/ObservationDataAPI" rel="noopener" target="_blank">שירות המטאורולוגי לישראל</a>. השירות המטאורולוגי אינו נושא באחריות לתחזיות או להסתברויות המוצגות כאן, שהן עיבוד עצמאי של הפרויקט.</p>
  <p class="muted">נתוני אימון למודל המדבר: <a href="https://chrsdata.eng.uci.edu/" rel="noopener" target="_blank">PDIR-Now</a> (CHRS, University of California, Irvine); <a href="https://power.larc.nasa.gov/" rel="noopener" target="_blank">NASA POWER</a>.</p>
- <p class="muted" dir="ltr">Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved</p></div>
+ <p class="muted" dir="ltr" lang="en">Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved</p></div>
 </section>
 <section id="p-report" class="page">
  <div class="card">
-  <h3>דיווח שיטפון</h3>
-  <p class="muted">המיקום, השעה והתמונה נשמרים בגיליון פרטי, לא באתר הציבורי. התמונות עשויות לשמש לשיפור המודל.</p>
+  <h2>דיווח שיטפון</h2>
+  <p class="muted">המיקום, השעה והתמונה נשמרים בגיליון פרטי, לא באתר הציבורי. התמונות עשויות לשמש לשיפור המודל. שליחת הדיווח היא ברצונכם בלבד; אם לא תשלחו, שום דבר לא יישמר אצלנו. נא לא לצלם אנשים. פרטים: <a href="./privacy.html">מדיניות פרטיות</a>.</p>
   <button type="button" class="btn" id="gps-btn">אתרו אותי שוב</button>
-  <div id="gps-status" class="muted"></div>
+  <div id="gps-status" class="muted" role="status"></div>
   <div id="report-map"></div>
   <p id="near-label" class="muted"></p>
   <label class="field">נקודה או נחל קרובים
@@ -85,8 +88,8 @@
   <label class="field">תמונה מהמצלמה
    <input id="report-photo" type="file" accept="image/*" capture="environment">
   </label>
-  <canvas id="photo-preview" width="320" height="180"></canvas>
-  <div id="photo-status" class="muted"></div>
+  <canvas id="photo-preview" width="320" height="180" role="img" aria-label="תצוגה מקדימה של התמונה שצולמה"></canvas>
+  <div id="photo-status" class="muted" role="status"></div>
   <fieldset>
    <legend>מה קורה בנחל?</legend>
    <label class="choice"><input type="radio" name="wave" value="first_now"> גל ראשון עכשיו</label>
@@ -110,13 +113,13 @@
    <textarea id="report-note" maxlength="500"></textarea>
   </label>
   <button type="button" class="btn" id="report-send">שליחת דיווח</button>
-  <div id="report-status" class="muted"></div>
+  <div id="report-status" class="muted" role="status"></div>
  </div>
 </section>
 <section id="p-feedback" class="page">
  <div class="card">
-  <h3>משוב על התחזית</h3>
-  <p class="muted">המשוב נשמר בגיליון פרטי. אין חובה להשאיר שם או טלפון.</p>
+  <h2>משוב על התחזית</h2>
+  <p class="muted">המשוב נשמר בגיליון פרטי. אין חובה להשאיר שם או טלפון. לפניות בנושא נגישות, פרטיות או בקשה לעיון או מחיקה של מידע: בחרו «משוב כללי», פתחו את ההודעה במילה «נגישות» או «פרטיות», וסמנו שאפשר ליצור קשר, כדי שנוכל להשיב. <a href="./privacy.html">מדיניות פרטיות</a> · <a href="./accessibility.html">הצהרת נגישות</a>.</p>
   <label class="choice"><input type="radio" name="fb-kind" value="forecast" checked> על התחזית בנקודה</label>
   <label class="choice"><input type="radio" name="fb-kind" value="app"> משוב כללי על האפליקציה</label>
   <div id="fb-forecast">
@@ -138,13 +141,13 @@
    <textarea id="fb-text" maxlength="500"></textarea>
   </label>
   <label class="choice"><input id="fb-contact-ok" type="checkbox"> אפשר ליצור איתי קשר (לא חובה)</label>
-  <input id="fb-contact" type="text" maxlength="80" placeholder="אימייל או טלפון" hidden>
+  <input id="fb-contact" type="text" maxlength="80" placeholder="אימייל או טלפון" aria-label="אימייל או טלפון ליצירת קשר" hidden>
   <button type="button" class="btn" id="fb-send">שליחת משוב</button>
-  <div id="fb-status" class="muted"></div>
+  <div id="fb-status" class="muted" role="status"></div>
  </div>
 </section></main>
-<footer class="legal" id="legal">כלי עזר ניסיוני, לא התרעה רשמית של פיקוד העורף, רשות הטבע והגנים או השירות המטאורולוגי. אין להיכנס לנחל בזרימה. ההתראות עלולות לטעות או לחסור.</footer>
-<nav><button type="button" data-p="map" class="on"><b>🗺️</b>מפה</button><button type="button" data-p="points"><b>📍</b>נקודות</button><button type="button" data-p="alerts"><b>🔔</b>התראות</button><button type="button" data-p="report"><b>📷</b>דיווח</button><button type="button" data-p="feedback"><b>💬</b>משוב</button><button type="button" data-p="set"><b>⚙️</b>הגדרות</button></nav>
+<footer class="legal" id="legal">כלי עזר ניסיוני, לא התרעה רשמית של פיקוד העורף, רשות הטבע והגנים או השירות המטאורולוגי. אין להיכנס לנחל בזרימה. ההתראות עלולות לטעות או לחסור. <a href="./terms.html">תנאי שימוש</a> · <a href="./privacy.html">פרטיות</a> · <a href="./accessibility.html">נגישות</a> · <a href="./credits.html">קרדיטים</a></footer>
+<nav aria-label="ניווט ראשי"><button type="button" data-p="map" class="on" aria-current="page"><b aria-hidden="true">🗺️</b>מפה</button><button type="button" data-p="points"><b aria-hidden="true">📍</b>נקודות</button><button type="button" data-p="alerts"><b aria-hidden="true">🔔</b>התראות</button><button type="button" data-p="report"><b aria-hidden="true">📷</b>דיווח</button><button type="button" data-p="feedback"><b aria-hidden="true">💬</b>משוב</button><button type="button" data-p="set"><b aria-hidden="true">⚙️</b>הגדרות</button></nav>
 <script src="./report_rules.js"></script>
 <script src="./tap_basin.js"></script>
 <script src="./flow_status.js"></script>
