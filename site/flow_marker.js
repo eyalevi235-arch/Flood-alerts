@@ -3,7 +3,7 @@
 // alert threshold thrFor, which is typically ~0.3).
 // Direction: segment coordinates are stored upstream -> downstream (tools/precompute_segments*.py, stage 3),
 // and each segment ends at the start of its downstream segment, so segments are chained end -> start.
-// A Leaflet polyline overlay uses one shared CSS stroke-dashoffset animation (no per-frame JS).
+// A Leaflet polyline overlay uses one shared CSS stroke-dashoffset animation (no per-frame JS), stepped (6 steps) to keep repaint cost low.
 // At most FLOW_MAX_SEGS animated segments; if more are hot, prefer those in the current map view.
 // Paused when the tab or map page is hidden. prefers-reduced-motion: static dashed line + mid-stream arrow.
 (function () {
@@ -100,9 +100,11 @@
   }
   function clear() { if (layer) { map.removeLayer(layer); layer = null; } }
   function visible() { var pg = document.getElementById('p-map'); return document.visibilityState !== 'hidden' && (!pg || pg.classList.contains('on')); }
+  var moving = false;
   function syncPause() {
-    document.body.classList.toggle('flood-flow-paused', !visible());
+    document.body.classList.toggle('flood-flow-paused', !visible() || moving);
   }
+  function setMoving(v) { moving = v; syncPause(); }
   function draw(list) {
     clear();
     syncPause();
@@ -166,8 +168,29 @@
     if (typeof map === 'undefined' || !map || typeof loadTapData !== 'function' || typeof riskL === 'undefined' || !riskL) { if (++tries < 300) setTimeout(wait, 200); return; }
     map.on('moveend', onView);
     map.on('zoomend', onView);
+    // Freeze the wave while the map is panned or zoomed, so the browser repaints only for the move itself.
+    map.on('movestart zoomstart', function () { setMoving(true); });
+    map.on('moveend zoomend', function () { setMoving(false); });
     refresh();
     ['per', 'north'].forEach(function (id) { var n = document.getElementById(id); if (n) n.addEventListener('change', refresh); });
   })();
+  // Slow-device guard: the wave is a CSS animation that the browser repaints on the main thread.
+  // On a weak computer (no GPU, busy CPU) that can saturate the page, so it freezes. A 1 s timer that
+  // keeps firing late means the page is overloaded: switch the wave off for this visit (the line stays
+  // dashed and static). Timers are not throttled while the tab is visible, so lateness = real load.
+  // Sampling starts 15 s in, so the one-off heavy first draw of the map is not counted.
+  setTimeout(function guard() {
+    var last = Date.now(), late = [], WIN = 6, NEED = 3, LATE_MS = 400;
+    var timer = setInterval(function () {
+      var now = Date.now(), lag = now - last - 1000;
+      last = now;
+      if (document.visibilityState === 'hidden') { late = []; return; }
+      late.push(lag > LATE_MS ? 1 : 0);
+      if (late.length > WIN) late.shift();
+      var n = 0;
+      for (var i = 0; i < late.length; i++) n += late[i];
+      if (n >= NEED) { document.body.classList.add('flood-flow-off'); clearInterval(timer); }
+    }, 1000);
+  }, 15000);
   window.flowMarkersRefresh = refresh;
 })();

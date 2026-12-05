@@ -195,8 +195,9 @@ body.hid-legal .ui-chip-legend{right:40px}
 /* flow_marker.js: CSS-only wave along flowing segments (no per-frame JS) */
 @keyframes flood-flow-wave{to{stroke-dashoffset:-40px}}
 .leaflet-pane .flood-flow-wave,.leaflet-pane .flood-flow-wave-static{stroke-dasharray:16 24;stroke-linecap:butt;pointer-events:none}
-.leaflet-pane .flood-flow-wave{animation:flood-flow-wave 1.2s linear infinite}
+.leaflet-pane .flood-flow-wave{animation:flood-flow-wave 1.2s steps(6) infinite}
 body.flood-flow-paused .leaflet-pane .flood-flow-wave{animation-play-state:paused}
+body.flood-flow-off .leaflet-pane .flood-flow-wave{animation:none}
 @media (prefers-reduced-motion:reduce){.leaflet-pane .flood-flow-wave{animation:none}}
 /* flow_marker.js: static arrow for prefers-reduced-motion */
 .flow-arrow span{display:block;width:18px;height:18px;line-height:18px;text-align:center;font-size:15px;color:#ff3b30;text-shadow:0 0 2px #fff,0 0 2px #fff}
