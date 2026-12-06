@@ -243,7 +243,7 @@ function handleReport_(r) {
   lock.waitLock(20000);
   try {
     var sh = namedSheet_('reports', ['report_id', 'received_at', 'device_id', 'lat', 'lon', 'accuracy_m', 'location_adjusted', 'viewpoint_id', 'stream', 'wave', 'first_wave_time', 'first_wave_unknown', 'flow', 'note', 'photo_taken_at', 'photo_file_id']);
-    if (findId_(sh, r.report_id)) return text_('ok');
+    if (findId_(sh, r.report_id) || isRecentDuplicateReport_(sh, r)) return text_('ok');
     if (limited_('rl:rep:g', MAX_REPORTS_HOUR) || limited_('rl:rep:' + r.device_id, MAX_REPORTS_DEVICE_HOUR)) return text_('limited');
     var fileId = savePhoto_(r.photo_jpeg_base64, r.report_id);
     if (!fileId) return text_('bad');
@@ -357,6 +357,59 @@ function findId_(sh, id) {
   var v = sh.getRange(1, 1, last, 1).getValues();
   for (var i = 1; i < v.length; i++) if (String(v[i][0]) === id) return i + 1;
   return 0;
+}
+
+function sameCoord_(a, b) {
+  return isFinite(Number(a)) && isFinite(Number(b)) && Math.abs(Number(a) - Number(b)) < 0.000015;
+}
+
+function isDate_(v) {
+  return !!(v && typeof v.getTime === 'function' && Object.prototype.toString.call(v) === '[object Date]');
+}
+
+function stampMs_(v) {
+  if (isDate_(v) && !isNaN(v.getTime())) return v.getTime();
+  if (typeof v === 'number' && isFinite(v)) return v;
+  if (typeof v === 'string' && v) {
+    var t = new Date(v).getTime();
+    if (isFinite(t)) return t;
+  }
+  return 0;
+}
+
+function takenMs_(v) {
+  if (isDate_(v) && !isNaN(v.getTime())) return v.getTime();
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/.exec(v);
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+  }
+  return null;
+}
+
+// Fallback when an old client sent the same report with a new report_id.
+// rows = getValues() of columns A-O starting at the first data row (no header).
+function isRecentDuplicateRow_(rows, r, nowMs) {
+  var windowMs = 2 * 60 * 1000;
+  var lat = Number(r.lat), lon = Number(r.lon);
+  var device = String(r.device_id || '');
+  var taken = takenMs_(typeof r.photo_taken_at === 'string' ? r.photo_taken_at : '');
+  var now = nowMs || Date.now();
+  for (var i = 0; i < (rows || []).length; i++) {
+    var row = rows[i];
+    if (String(row[2]) !== device) continue;
+    if (!sameCoord_(row[3], lat) || !sameCoord_(row[4], lon)) continue;
+    var recTaken = takenMs_(row[14]);
+    if (taken != null && recTaken != null && Math.abs(taken - recTaken) > 60000) continue;
+    var recAt = stampMs_(row[1]);
+    if (recAt && Math.abs(now - recAt) <= windowMs) return true;
+  }
+  return false;
+}
+
+function isRecentDuplicateReport_(sh, r) {
+  var last = Math.max(sh.getLastRow(), 1);
+  if (last < 2) return false;
+  return isRecentDuplicateRow_(sh.getRange(2, 1, last - 1, 15).getValues(), r, Date.now());
 }
 
 function text_(s) { return ContentService.createTextOutput(s); }

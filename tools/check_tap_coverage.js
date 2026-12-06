@@ -195,5 +195,13 @@ assert(initFn.indexOf('watchPosition') === -1 && initFn.indexOf('getCurrentPosit
 assert(initFn.indexOf('addLocateControl()') !== -1, 'init only adds the locate control');
 assert(Number((sw.match(/const C='flood-v(\d+)'/)||[])[1]) >= 60, 'service worker cache is at least flood-v60');
 
+// Report form: (32.07134, 34.94445) is 27 m from נחל שילה on the north/center layer.
+// The form used to fill stream only from desert viewpoints (none within 40 km), so it stayed empty.
+var shilohTap = ctx.tapStreamChoices(ndStreamLines, 32.07134, 34.94445, {}, 300);
+assert(shilohTap.choices.length >= 1, 'report point near Shiloh finds a marked stream within 300 m');
+assert((shilohTap.choices[0].stream || shilohTap.choices[0].name || '').indexOf('שילה') !== -1, 'report point near Shiloh resolves to נחל שילה (got ' + (shilohTap.choices[0] && shilohTap.choices[0].name) + ')');
+assert(Math.abs(shilohTap.choices[0].distM - 26.7) < 3, 'Shiloh is about 27 m from the 13:01 report point (got ' + shilohTap.choices[0].distM + ' m)');
+assert(shilohTap.choices[0].distM <= ctx.TAP_STREAM_REACH_M, 'Shiloh is within the 300 m report stream reach');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('all checks passed');
