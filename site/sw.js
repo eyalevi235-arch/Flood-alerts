@@ -1,4 +1,4 @@
-const C='flood-v86',SHELL=['./','./index.html','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
+const C='flood-v87',SHELL=['./','./index.html','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(C);
  await Promise.all(SHELL.map(async u=>{

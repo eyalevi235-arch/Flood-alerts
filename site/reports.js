@@ -1,7 +1,95 @@
 // Flood reports and forecast feedback. Queued in IndexedDB, posted only to the Apps Script URL.
 var reportMap, reportPin, reportFix = null, photoJpeg = null, photoTaken = null;
+var reportId = null, feedbackId = null, reportSending = false, feedbackSending = false, reportStreamName = '';
 
-function rid() { return 'r' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); }
+function newId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '');
+  }
+  return 'r' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+}
+function ensureReportId() { if (!reportId) reportId = newId(); return reportId; }
+function ensureFeedbackId() { if (!feedbackId) feedbackId = newId(); return feedbackId; }
+// Stream field: nearest marked channel within TAP_STREAM_REACH_M (300 m), desert and north/center.
+// Viewpoints are desert-only lookout points and are not used to fill stream.
+function reportChannelLines(data) {
+  return (data && data.lines || []).concat(data && data.northLines || []);
+}
+function reportStreamAt(lat, lon, lines) {
+  var reach = typeof TAP_STREAM_REACH_M === 'number' ? TAP_STREAM_REACH_M : 300;
+  if (typeof tapStreamChoices !== 'function') return null;
+  var got = tapStreamChoices(lines || [], lat, lon, {}, reach);
+  return (got && got.choices && got.choices[0]) || null;
+}
+function reportStreamNameOf(hit) {
+  if (!hit) return '';
+  var name = String(hit.stream || '').replace(/[\u0000-\u001f<>]/g, '').trim();
+  if (!name) {
+    name = String(hit.name || '').replace(/[\u0000-\u001f<>]/g, '').trim();
+    var cut = name.indexOf(' (');
+    if (cut !== -1) name = name.slice(0, cut);
+  }
+  return name.slice(0, 40);
+}
+async function resolveReportStream() {
+  reportStreamName = '';
+  var label = document.getElementById('near-stream');
+  if (!reportFix || typeof loadTapData !== 'function') {
+    if (label) { label.textContent = ''; label.hidden = true; }
+    return '';
+  }
+  try {
+    var data = await loadTapData();
+    var hit = reportStreamAt(reportFix.lat, reportFix.lon, reportChannelLines(data));
+    reportStreamName = reportStreamNameOf(hit);
+    if (label) {
+      if (hit && reportStreamName) {
+        label.textContent = 'הנחל הקרוב: ' + reportStreamName + ' (' + Math.round(hit.distM) + ' מ׳). יישמר בדיווח.';
+        label.hidden = false;
+      } else {
+        label.textContent = '';
+        label.hidden = true;
+      }
+    }
+    return reportStreamName;
+  } catch (e) {
+    if (label) { label.textContent = ''; label.hidden = true; }
+    return '';
+  }
+}
+function setSending(btnId, sending, idleLabel, busyLabel) {
+  var btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.disabled = !!sending;
+  btn.setAttribute('aria-busy', sending ? 'true' : 'false');
+  btn.textContent = sending ? busyLabel : idleLabel;
+}
+function resetReportForm() {
+  reportId = null;
+  reportStreamName = '';
+  photoJpeg = null;
+  photoTaken = null;
+  var photo = document.getElementById('report-photo');
+  if (photo) photo.value = '';
+  var preview = document.getElementById('photo-preview');
+  if (preview) {
+    var ctx = preview.getContext && preview.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, preview.width, preview.height);
+    preview.classList.remove('on');
+  }
+  setStatus('photo-status', '');
+  document.querySelectorAll('input[name="wave"]').forEach(function (n) { n.checked = false; });
+  var box = document.getElementById('first-wave-box');
+  if (box) box.hidden = true;
+  var unk = document.getElementById('first-wave-unknown');
+  if (unk) unk.checked = false;
+  var when = document.getElementById('first-wave-time');
+  if (when) { when.value = ''; when.disabled = false; }
+  var flow = document.getElementById('flow');
+  if (flow) flow.value = '';
+  var note = document.getElementById('report-note');
+  if (note) note.value = '';
+}
 function kmBetween(a, b, c, d) {
   var p = Math.PI / 180, R = 6371;
   var dLat = (c - a) * p, dLon = (d - b) * p;
@@ -132,6 +220,7 @@ async function suggestNear() {
   } else {
     label.textContent = 'אין נקודת תצפית קרובה מ-40 ק"מ. אפשר לבחור מהרשימה או להשאיר ריק.';
   }
+  await resolveReportStream();
 }
 function askGps() {
   setStatus('gps-status', 'מאתרים את המכשיר…');
@@ -208,14 +297,10 @@ function buildReport() {
   if (note.length > 500) throw new Error('ההערה ארוכה מדי.');
   var sel = document.getElementById('near-vp');
   var vp = sel && sel.value && /^VP\d{2}$/.test(sel.value) ? sel.value : '';
-  var stream = '';
-  if (vp && Array.isArray(VPS)) {
-    var found = VPS.filter(function (v) { return v.id === vp; })[0];
-    if (found && found.nahal) stream = String(found.nahal).slice(0, 40);
-  }
+  var stream = reportStreamName || '';
   return {
     action: 'report',
-    report_id: rid(),
+    report_id: ensureReportId(),
     device_id: UID,
     lat: Math.round(reportFix.lat * 1e5) / 1e5,
     lon: Math.round(reportFix.lon * 1e5) / 1e5,
@@ -237,20 +322,33 @@ async function sendOrQueue(body, statusId) {
   var rec = {id: body.report_id || body.feedback_id, body: body};
   try {
     await postPrivate(body);
+    try { await outboxDel(rec.id); } catch (e) {}
     setStatus(statusId, 'נשלח לגיליון הפרטי.');
+    return true;
   } catch (e) {
     try { await outboxPut(rec); }
-    catch (err) { setStatus(statusId, 'לא הצלחנו לשמור את הדיווח במכשיר.'); return; }
+    catch (err) { setStatus(statusId, 'לא הצלחנו לשמור את הדיווח במכשיר.'); return false; }
     setStatus(statusId, e.message === 'noserver'
       ? 'נשמר במכשיר. שרת הדיווחים עוד לא הוגדר, והשליחה תתבצע כשיוגדר.'
       : 'אין חיבור. הדיווח נשמר במכשיר ויישלח כשהרשת תחזור.');
+    return false;
   }
 }
 async function submitReport() {
-  var body;
-  try { body = buildReport(); }
-  catch (e) { setStatus('report-status', e.message || 'הדיווח לא מלא.'); return; }
-  await sendOrQueue(body, 'report-status');
+  if (reportSending) return;
+  reportSending = true;
+  setSending('report-send', true, 'שליחת דיווח', 'שולח…');
+  try {
+    await resolveReportStream();
+    var body;
+    try { body = buildReport(); }
+    catch (e) { setStatus('report-status', e.message || 'הדיווח לא מלא.'); return; }
+    var sent = await sendOrQueue(body, 'report-status');
+    if (sent) resetReportForm();
+  } finally {
+    reportSending = false;
+    setSending('report-send', false, 'שליחת דיווח', 'שולח…');
+  }
 }
 function fillFeedbackPoints() {
   var sel = document.getElementById('fb-point');
@@ -288,7 +386,7 @@ function buildFeedback() {
   var contact = contactOk ? document.getElementById('fb-contact').value.trim().slice(0, 80) : '';
   return {
     action: 'feedback',
-    feedback_id: rid(),
+    feedback_id: ensureFeedbackId(),
     device_id: UID,
     kind: kind,
     point_id: kind === 'forecast' ? point : '',
@@ -300,12 +398,22 @@ function buildFeedback() {
   };
 }
 async function submitFeedback() {
-  var body;
-  try { body = buildFeedback(); }
-  catch (e) { setStatus('fb-status', e.message || 'המשוב לא מלא.'); return; }
-  await sendOrQueue(body, 'fb-status');
+  if (feedbackSending) return;
+  feedbackSending = true;
+  setSending('fb-send', true, 'שליחת משוב', 'שולח…');
+  try {
+    var body;
+    try { body = buildFeedback(); }
+    catch (e) { setStatus('fb-status', e.message || 'המשוב לא מלא.'); return; }
+    var sent = await sendOrQueue(body, 'fb-status');
+    if (sent) feedbackId = null;
+  } finally {
+    feedbackSending = false;
+    setSending('fb-send', false, 'שליחת משוב', 'שולח…');
+  }
 }
 function openReport() {
+  ensureReportId();
   ensureReportMap();
   if (!reportFix) askGps();
   else { placePin(reportFix.lat, reportFix.lon); suggestNear(); }
@@ -316,26 +424,28 @@ function openFeedback() {
   document.getElementById('fb-forecast').hidden = feedbackKind() !== 'forecast';
   flushOutbox();
 }
-document.getElementById('gps-btn').addEventListener('click', askGps);
-document.getElementById('report-photo').addEventListener('change', function (e) { onPhoto(e.target.files && e.target.files[0]); });
-document.getElementById('report-send').addEventListener('click', function () { submitReport(); });
-document.querySelectorAll('input[name="wave"]').forEach(function (n) {
-  n.addEventListener('change', function () {
-    document.getElementById('first-wave-box').hidden = selectedWave() !== 'already_flowing';
+if (typeof document !== 'undefined' && document.getElementById && document.getElementById('report-send')) {
+  document.getElementById('gps-btn').addEventListener('click', askGps);
+  document.getElementById('report-photo').addEventListener('change', function (e) { onPhoto(e.target.files && e.target.files[0]); });
+  document.getElementById('report-send').addEventListener('click', function () { submitReport(); });
+  document.querySelectorAll('input[name="wave"]').forEach(function (n) {
+    n.addEventListener('change', function () {
+      document.getElementById('first-wave-box').hidden = selectedWave() !== 'already_flowing';
+    });
   });
-});
-document.getElementById('first-wave-unknown').addEventListener('change', function (e) {
-  document.getElementById('first-wave-time').disabled = e.target.checked;
-});
-document.querySelectorAll('input[name="fb-kind"]').forEach(function (n) {
-  n.addEventListener('change', function () {
-    document.getElementById('fb-forecast').hidden = feedbackKind() !== 'forecast';
+  document.getElementById('first-wave-unknown').addEventListener('change', function (e) {
+    document.getElementById('first-wave-time').disabled = e.target.checked;
   });
-});
-document.getElementById('fb-contact-ok').addEventListener('change', function (e) {
-  document.getElementById('fb-contact').hidden = !e.target.checked;
-});
-document.getElementById('fb-send').addEventListener('click', function () { submitFeedback(); });
-window.addEventListener('online', function () { flushOutbox(); });
-if (location.hash === '#report') openReport();
-if (location.hash === '#feedback') openFeedback();
+  document.querySelectorAll('input[name="fb-kind"]').forEach(function (n) {
+    n.addEventListener('change', function () {
+      document.getElementById('fb-forecast').hidden = feedbackKind() !== 'forecast';
+    });
+  });
+  document.getElementById('fb-contact-ok').addEventListener('change', function (e) {
+    document.getElementById('fb-contact').hidden = !e.target.checked;
+  });
+  document.getElementById('fb-send').addEventListener('click', function () { submitFeedback(); });
+  window.addEventListener('online', function () { flushOutbox(); });
+  if (typeof location !== 'undefined' && location.hash === '#report') openReport();
+  if (typeof location !== 'undefined' && location.hash === '#feedback') openFeedback();
+}
