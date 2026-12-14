@@ -73,6 +73,14 @@
     if (!date) return null;
     return (date.getTime() - Date.now()) / 3600000;
   }
+  // Lead in hours, always measured from the actual arrival datetime (date + time) to now when it is known.
+  // The stored lead (segment_risk*.json lead, hours_until_first_wave, radar lead_h) is counted from the forecast
+  // issue time and is clamped at 0, so a wave that already passed kept showing "בקרוב" / "בעוד ~…".
+  function leadHours(info) {
+    if (!info) return null;
+    if (info.eta instanceof Date && !isNaN(info.eta.getTime())) return hoursUntil(info.eta);
+    return info.lead == null ? null : num(info.lead);
+  }
 
   function parseFlowing(J, now) {
     var out = {items: [], byVp: {}, bySeg: {}};
@@ -173,6 +181,8 @@
     var c = current || {};
     var eta = parseIl(c.eta_first_wave);
     var lead = eta ? hoursUntil(eta) : num(c.hours_until_first_wave);
+    // No datetime: hours_until_first_wave counts from the forecast issue time, so shift it to now.
+    if (!eta && lead != null) { var iss = parseIl(c.issued); if (iss) lead -= (Date.now() - iss.getTime()) / 3600000; }
     if (!eta && lead == null) return null;
     return {source: 'icon', st: 0, eta: eta, lo: null, hi: null, lead: lead};
   }
@@ -184,8 +194,7 @@
   function arrivalForSegment(seg, iconWhen, iconLead) {
     if (ETA_RADAR && seg != null && ETA_RADAR.bySeg[String(seg)]) return ETA_RADAR.bySeg[String(seg)];
     var eta = iconWhen instanceof Date ? iconWhen : parseIl(iconWhen);
-    var lead = num(iconLead);
-    if (lead == null && eta) lead = hoursUntil(eta);
+    var lead = eta ? hoursUntil(eta) : num(iconLead);
     if (!eta && lead == null) return null;
     return {source: 'icon', st: 0, eta: eta, lo: null, hi: null, lead: lead};
   }
@@ -194,9 +203,8 @@
     if (!info) return '';
     if (info.st === 3) return 'כנראה זורם עכשיו';
     var clock = info.eta ? clockLabel(info.eta) : '';
-    var lead = info.lead;
-    if (lead == null && info.eta) lead = hoursUntil(info.eta);
-    if (info.st === 1) {
+    var lead = leadHours(info);
+    if (info.st === 1 && !(lead != null && lead < 0)) {
       return clock ? ('גל צפוי בערך ' + clock + ' (אם הגשם יימשך)') : 'גל צפוי אם הגשם יימשך';
     }
     if (lead != null && lead < 0) {
@@ -216,8 +224,7 @@
   function arrivalKind(info) {
     if (!info) return '';
     if (info.st === 3) return 'maybe';
-    var lead = info.lead;
-    if (lead == null && info.eta) lead = hoursUntil(info.eta);
+    var lead = leadHours(info);
     if (lead != null && lead < 0) return 'past';
     return 'soon';
   }
@@ -276,7 +283,7 @@
       if (!v || !v.id) return;
       var fl = flowingAtVp(v.id);
       var info = arrivalForViewpoint(v);
-      var lead = info ? (info.lead != null ? info.lead : (info.eta ? hoursUntil(info.eta) : null)) : null;
+      var lead = leadHours(info);
       if (fl) {
         rows.push({v: v, flowing: fl, info: info, sort: -1e9, lead: lead});
         return;
@@ -379,6 +386,7 @@
     arrivalText: arrivalText,
     arrivalKind: arrivalKind,
     leadPhrase: leadPhrase,
+    leadHours: leadHours,
     clockLabel: clockLabel,
     appendFlowingTag: appendFlowingTag,
     appendWeakTag: appendWeakTag,

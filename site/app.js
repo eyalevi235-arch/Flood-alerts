@@ -42,6 +42,8 @@ function basinsOn(){const n=$('#basins');return !n||n.checked;}
 // above the region's alert threshold (thrFor north_center per sub-region, or the user's own), a
 // little thicker; below the threshold, the same blue as desert lines under the desert threshold.
 // Perennial stays a solid line, ephemeral stays dashed. Area still scales width so large rivers stay readable.
+// Accessibility: a yellow line keeps its exact colour and gets a thin dark outline (SVG filter #yellow-outline-filter on .stream-yellow-outline, drawn only outside the line).
+function yellowOutline(st){st.className=(st.color===FORECAST_ONLY_COLOR||st.color==='#fdd835')?'stream-yellow-outline':'';return st;}
 function northStyle(f){
  const pr=f.properties||{};
  const id=Number(Number(pr.ext)===1?pr.src_seg:pr.id);
@@ -65,8 +67,8 @@ function northStyle(f){
  if(above){
   const faded=forecastOnlyAt('north',id);
   // Forecast-only (no radar-confirmed rain): faded and always yellow, never orange/red (Eyal 4.12.2026, also north/center).
-  if(faded)return {color:FORECAST_ONLY_COLOR,weight:Math.min(w,2.6),opacity:0.48,dashArray:dash,interactive:false};
-  return {color:col(Math.max(prob,.1)),weight:w,opacity:0.95,dashArray:dash,interactive:false};
+  if(faded)return yellowOutline({color:FORECAST_ONLY_COLOR,weight:Math.min(w,2.6),opacity:0.48,dashArray:dash,interactive:false});
+  return yellowOutline({color:col(Math.max(prob,.1)),weight:w,opacity:0.95,dashArray:dash,interactive:false});
  }
  return {color:'#1565c0',weight:w,opacity:.85,dashArray:dash,interactive:false};
 }
@@ -81,8 +83,8 @@ function desertStyle(probs,src){
   if(probs[id]!=null&&Number.isFinite(p)&&p>=DESERT_THR){
    const faded=forecastOnlyAt('desert',id,src);
    // Forecast-only (no radar-confirmed rain): faded and always yellow, never orange/red (Eyal 4.12.2026); red is for radar-seen rain.
-   if(faded)return {color:FORECAST_ONLY_COLOR,weight:2.2,opacity:0.48,dashArray:dash,interactive:false};
-   return {color:col(Math.max(p,.1)),weight:p>=.5?3.4:2.6,opacity:0.95,dashArray:dash,interactive:false};
+   if(faded)return yellowOutline({color:FORECAST_ONLY_COLOR,weight:2.2,opacity:0.48,dashArray:dash,interactive:false});
+   return yellowOutline({color:col(Math.max(p,.1)),weight:p>=.5?3.4:2.6,opacity:0.95,dashArray:dash,interactive:false});
   }
   return {color:'#1565c0',weight:1.6,opacity:.85,dashArray:dash,interactive:false};
  };
@@ -106,6 +108,14 @@ function applySmall(){
  if(!map)return;
  if(map.getZoom()>=SMALL_MINZ)loadSmall().then(l=>{if(l&&map.getZoom()>=SMALL_MINZ&&!map.hasLayer(l))l.addTo(map);});
  else if(smallL&&map.hasLayer(smallL))map.removeLayer(smallL);
+}
+function syncYellowOutline(group){
+ if(!group||!group.eachLayer)return;
+ group.eachLayer(l=>{
+  const path=l._path;if(!path||!path.classList)return;
+  const c=String((l.options&&l.options.color)||'').toLowerCase();
+  path.classList.toggle('stream-yellow-outline',c===FORECAST_ONLY_COLOR||c==='#fdd835');
+ });
 }
 function raiseOverlays(){
  if(!map)return;
@@ -225,6 +235,7 @@ async function loadNorth(){
  northL._fromRadar=window._fromRadarNd;
  northL._sub=risk&&Array.isArray(risk.sub)?risk.sub:[];
  northL.setStyle(northStyle);
+ syncYellowOutline(northL);
  raiseOverlays();
 }
 // Israel land border (Natural Earth, public domain; Arava stretch from OSM, ODbL – tools/splice_osm_arava_border.py): bold yellow on a thin dark casing. Above basins, below streams/points/popups.
@@ -396,14 +407,14 @@ async function init(){
  addLocateControl();
  L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
  addNameAttribution(map);
- map.on('zoomend',()=>{if(northL)northL.setStyle(northStyle);applySmall();});
+ map.on('zoomend',()=>{if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}applySmall();});
  let savedBase='topo';
  try{savedBase=localStorage.basemap||'topo';}catch(e){}
  setMainBase(savedBase);
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
- $('#per').onchange=()=>{loadRisk();if(northL)northL.setStyle(northStyle);};
- Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);window._radarUpDe=parseSourceFlags(sr&&sr.radar_up,sr&&Array.isArray(sr.p)?sr.p.length:0);streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[],window._fromRadarDe),interactive:false}).addTo(map);raiseOverlays();});
+ $('#per').onchange=()=>{loadRisk();if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}};
+ Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);window._radarUpDe=parseSourceFlags(sr&&sr.radar_up,sr&&Array.isArray(sr.p)?sr.p.length:0);streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[],window._fromRadarDe),interactive:false}).addTo(map);syncYellowOutline(streamL);raiseOverlays();});
  const north=$('#north');
  if(north){
   if(localStorage.north_layer==='0')north.checked=false;
@@ -590,23 +601,51 @@ async function loadAlerts(){
  const head=el('div','muted','תחזית מ-'+txt(L.issued,'—')+' · מקור: '+txt(L.source,'—')+(L.stub?' · מצב הדגמה (מנוע התחזית עוד לא זמין)':''));
  host.appendChild(head);
  if(!mine.length && !(typeof loadMyPoints==='function' && loadMyPoints().length)){host.appendChild(el('div','card','אין נקודות מועדפות. סמנו ⭐ בנקודות, הוסיפו נחל, או הקישו על המפה ושמרו נקודה.'));return;}
- const conf={low:'נמוכה',medium:'בינונית',high:'גבוהה'};
+ // UI only: one card per stream (nahal). Several followed points / a followed stream can put many points of the
+ // same nahal in the list. The card keeps the most relevant point (flowing now first, then an active alert, then the
+ // highest probability); the other points are listed inside the same card.
+ const FS0=typeof FlowStatus!=='undefined'?FlowStatus:null;
+ const isFlowing=a=>!!(FS0&&FS0.flowingAtVp&&FS0.flowingAtVp(a.point));
+ const rank=a=>(isFlowing(a)?4:0)+(a.alert?2:0);
+ const groups=[],byKey={};
  for(const a of mine){
+  const key=norm(a.nahal)||('point:'+txt(a.point,txt(a.name)));
+  let g=byKey[key];
+  if(!g){g=byKey[key]={key,items:[]};groups.push(g);}
+  g.items.push(a);
+ }
+ groups.forEach(g=>g.items.sort((x,y)=>rank(y)-rank(x)||(num(y.prob)||0)-(num(x.prob)||0)));
+ const conf={low:'נמוכה',medium:'בינונית',high:'גבוהה'};
+ for(const g of groups){
+  const a=g.items[0];
   const prob=num(a.prob)||0;const cls=a.alert?(prob>=.5?'hi':'mid'):'';
   const card=el('div','card al'+(cls?' '+cls:''));
   const FS=typeof FlowStatus!=='undefined'?FlowStatus:null;
   const flowing=FS&&FS.flowingAtVp?FS.flowingAtVp(a.point):null;
   const info=FS&&FS.arrivalForViewpoint?FS.arrivalForViewpoint({id:a.point,current:a}):null;
   const etaTxt=FS&&FS.arrivalText?FS.arrivalText(info):'';
-  const title=a.alert?`סיכוי גבוה לשיטפון ב${txt(a.nahal)} בנקודה "${txt(a.name)}"`:`${txt(a.name)} – אין התראה`;
+  const nahal=txt(a.nahal,txt(a.name));
+  const title=a.alert?`סיכוי גבוה לשיטפון ב${nahal}`:`${nahal} – אין התראה`;
   card.appendChild(el('h2',null,title));
-  if(a.via==='stream'&&a.stream)card.appendChild(el('div','muted','במעקב דרך: '+txt(a.stream)));
+  if(a.name&&norm(a.name)!==norm(nahal))card.appendChild(el('div','muted','הנקודה הקובעת: '+txt(a.name)));
+  const viaStream=g.items.find(x=>x.via==='stream'&&x.stream);
+  if(viaStream)card.appendChild(el('div','muted','במעקב דרך: '+txt(viaStream.stream)));
   if(flowing&&FS.appendFlowingTag)FS.appendFlowingTag(card,flowing);
   card.appendChild(el('div',null,'סיכוי: '+Math.round(prob*100)+'% (סף '+Math.round(thrFor(a)*100)+'%) · ודאות: '+(conf[a.confidence]||'—')));
   if(!flowing&&FS&&FS.appendArrivalLine&&info)FS.appendArrivalLine(card,info);
   else if(!flowing&&etaTxt)card.appendChild(el('div','eta-line',etaTxt));
   else if(!flowing) card.appendChild(el('div',null,'גל ראשון: '+txt(a.eta_first_wave,'—')+' · שיא: '+txt(a.eta_peak,'—')));
   else if(a.eta_peak) card.appendChild(el('div','muted','שיא: '+txt(a.eta_peak)));
+  if(g.items.length>1){
+   const det=el('details','al-more');det.appendChild(el('summary',null,'עוד נקודות בנחל ('+(g.items.length-1)+')'));
+   g.items.slice(1).forEach(x=>{
+    const xp=num(x.prob)||0;
+    const xi=FS&&FS.arrivalForViewpoint?FS.arrivalForViewpoint({id:x.point,current:x}):null;
+    const xt=isFlowing(x)?'זורם עכשיו':(FS&&FS.arrivalText&&xi?FS.arrivalText(xi):'');
+    det.appendChild(el('div','muted',txt(x.name,txt(x.point))+' · סיכוי '+Math.round(xp*100)+'%'+(x.alert?' · מעל הסף':'')+(xt?' · '+xt:'')));
+   });
+   card.appendChild(det);
+  }
   host.appendChild(card);
  }
  if(typeof appendMyPointAlerts==='function') await appendMyPointAlerts(host);

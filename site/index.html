@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="./app.css">
 <script src="./vendor/leaflet.js"></script>
 </head><body>
+<!-- Accessibility: thin dark outline drawn only OUTSIDE yellow stream lines (ring = dilated alpha minus original alpha), so the yellow itself is unchanged even when faded. -->
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs><filter id="yellow-outline-filter" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="hard"><feFuncA type="linear" slope="20"/></feComponentTransfer><feMorphology in="hard" operator="dilate" radius="0.9" result="dil"/><feComposite in="dil" in2="hard" operator="out" result="ring"/><feFlood flood-color="#1a1a1a" flood-opacity="0.8" result="dark"/><feComposite in="dark" in2="ring" operator="in" result="outline"/><feMerge><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>
 <a class="skip" href="#main">דלג לתוכן הראשי</a>
 <div id="gate" class="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gate-title">
  <div class="card">
