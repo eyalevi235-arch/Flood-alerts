@@ -14,7 +14,7 @@
 | עוגיות | אין חובת באנר בחוק. עמדת הרשות (גילוי דעת הסכמה, 25.2.2026): הודעה ברורה מספיקה כשהאיסוף קשור לשירות. | האתר לא משתמש בעוגיות. נתוני localStorage מפורטים במדיניות. |
 | דואר זבל (סעיף 30א לחוק התקשורת) | חל על פרסומות בהודעות אלקטרוניות. | לא חל. ההתראות הן שירותיות והתקבלו בהרשמה אקטיבית, ואין פרסום. |
 | תנאי שימוש והבהרה | אין חובה בחוק, אבל נחוצים להגבלת אחריות ולהבהרה שזו לא התרעה רשמית. | נוספו. |
-| קרדיטים | OpenStreetMap (ODbL), Esri, Open-Meteo (CC BY 4.0), GeoNames (CC BY 4.0), Copernicus, ESA WorldCover, SoilGrids (CC BY 4.0), השמ״ט (ציון מקור בולט ושהשמ״ט אינו אחראי ואינו צד לפרסום). | עמוד קרדיטים חדש. |
+| קרדיטים | OpenStreetMap (ODbL), EOX Sentinel-2 cloudless 2016 (CC BY 4.0), OpenFreeMap/OpenMapTiles, Esri (תבליט), Open-Meteo (CC BY 4.0), GeoNames (CC BY 4.0), Copernicus, ESA WorldCover, SoilGrids (CC BY 4.0), השמ״ט (ציון מקור בולט ושהשמ״ט אינו אחראי ואינו צד לפרסום). | עמוד קרדיטים חדש. |
 
 ## מקורות
 - מדריך הנציבות: https://www.gov.il/he/pages/website_accessibility

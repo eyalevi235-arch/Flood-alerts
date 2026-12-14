@@ -168,7 +168,7 @@ function ensureReportMap() {
   if (!host || typeof L === 'undefined') return;
   reportMap = L.map(host, {zoomControl: false, attributionControl: true, zoomSnap: 0.5, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, scrollWheelZoom: true}).setView([30.9, 35.0], 7);
   if (typeof addNameAttribution === 'function') addNameAttribution(reportMap);
-  if (typeof addBasemap === 'function') addBasemap(reportMap, 'topo');
+  if (typeof addBasemap === 'function') addBasemap(reportMap, 'sat');
   setTimeout(function () { reportMap.invalidateSize(); }, 60);
 }
 function placePin(lat, lon) {
