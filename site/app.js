@@ -50,6 +50,7 @@ function satLayer(){const s=BASEMAPS.sat;return L.tileLayer(s.url,{attribution:s
 // If WebGL or the library or the style is unavailable it falls back to the light raster satellite layer and fires basemapfallback.
 const VectorBase=L.Layer.extend({
  options:{attribution:OFM_ATTR,defer:false,maxZoom:BASEMAPS.topo.maxZoom},
+ initialize(o){L.setOptions(this,o);},
  onAdd(map){
   this._map=map;this._live=true;
   L.DomUtil.addClass(map.getContainer(),'base-topo');
@@ -65,13 +66,16 @@ const VectorBase=L.Layer.extend({
  },
  bringToBack(){return this;},
  _wait(){
-  const map=this._map;let done=false;let t=0;
-  const go=()=>{if(done)return;done=true;map.off('layeradd',seen);clearTimeout(t);
-   (window.requestIdleCallback||function(f){return setTimeout(f,150);})(()=>this._begin(),{timeout:1500});};
-  const seen=e=>{if(e.layer instanceof L.Path)go();};
-  t=setTimeout(go,4000);
+  // Start only when the page and the stream overlays are done: after the window load event, then 300 ms with no new Path layers added. Loading and parsing MapLibre never competes with the first render or with drawing the streams, and a script added before load would also delay the load event. Hard limit 2.5 s.
+  const map=this._map;let q=0,done=false;
+  const go=()=>{if(done)return;done=true;map.off('layeradd',seen);removeEventListener('load',arm);clearTimeout(q);clearTimeout(t);
+   (window.requestIdleCallback||function(f){return setTimeout(f,150);})(()=>this._begin(),{timeout:500});};
+  const arm=()=>{clearTimeout(q);q=setTimeout(go,300);};
+  const seen=e=>{if(e.layer instanceof L.Path&&document.readyState==='complete')arm();};
+  const t=setTimeout(go,2500);
   map.on('layeradd',seen);
-  this._cancel=()=>{done=true;map.off('layeradd',seen);clearTimeout(t);};
+  if(document.readyState==='complete')arm();else addEventListener('load',arm,{once:true});
+  this._cancel=()=>{done=true;map.off('layeradd',seen);removeEventListener('load',arm);clearTimeout(q);clearTimeout(t);};
  },
  _begin(){
   if(!this._live)return;
@@ -96,6 +100,8 @@ const VectorBase=L.Layer.extend({
   map.fire('basemapfallback');
  }
 });
+// Light default for phones that cannot afford the vector basemap: data saver on, 2g/3g connection, or 2 GB of memory or less. An explicit choice in the selector always wins.
+function lowEnd(){try{const c=navigator.connection||{};return !!(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||'')||(navigator.deviceMemory&&navigator.deviceMemory<=2));}catch(e){return false;}}
 function basemapKind(kind){
  if(kind==='street'||!BASEMAPS[kind])return 'topo';
  return kind;
@@ -345,9 +351,9 @@ function loadJordanContext(){
   raiseOverlays();
  });
 }
-function setMainBase(kind){
+function setMainBase(kind,auto){
  kind=basemapKind(kind);
- try{localStorage.basemap=kind;}catch(e){}
+ if(!auto)try{localStorage.basemap=kind;}catch(e){}
  const sel=$('#base');if(sel&&sel.value!==kind)sel.value=kind;
  if(baseL)map.removeLayer(baseL);
  baseL=addBasemap(map,kind);
@@ -498,9 +504,11 @@ async function init(){
  addNameAttribution(map);
  map.on('zoomend',()=>{if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}applySmall();});
  let savedBase='topo';
- try{savedBase=localStorage.basemap||'topo';}catch(e){}
+ let autoBase=false;
+ try{savedBase=localStorage.basemap||'';}catch(e){}
+ if(!savedBase){savedBase=lowEnd()?'sat':'topo';autoBase=true;}
  map.on('basemapfallback',()=>{const sel=$('#base');if(sel&&sel.value!=='sat')sel.value='sat';});
- setMainBase(savedBase);
+ setMainBase(savedBase,autoBase);
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
  $('#per').onchange=()=>{loadRisk();if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}};
