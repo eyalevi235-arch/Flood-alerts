@@ -593,7 +593,8 @@ function iconRow(hit, risk) {
     var region = hit.region === 'north' ? 'north_center' : 'desert';
     if (!atAlertThr(risk.p, region, risk.sub)) exp = 'לא צפוי';
     else {
-      var until = risk.lead != null && isFinite(Number(risk.lead)) ? Number(risk.lead) : (risk.when ? (risk.when.getTime() - Date.now()) / 3600000 : null);
+      // Compare the actual arrival datetime (date + time) to now; risk.lead counts from the forecast issue time and is clamped at 0.
+      var until = risk.when ? (risk.when.getTime() - Date.now()) / 3600000 : (risk.lead != null && isFinite(Number(risk.lead)) ? Number(risk.lead) : null);
       exp = (until == null || !isFinite(until)) ? 'צפוי' : shortHours(until);
     }
     pct = Math.round(risk.p * 100) + '%';
@@ -662,7 +663,7 @@ function fillSegment(root, hit, data, tol) {
     }
     if (atAlertThr(prob, hit.region === 'north' ? 'north_center' : 'desert', risk.sub)) appendDuration(root, segDuration(data, hit.seg, hit.region));
     if (prob >= 0.05 && risk.when) {
-      var until = risk.lead != null ? risk.lead : (risk.when.getTime() - Date.now()) / 3600000;
+      var until = risk.when ? (risk.when.getTime() - Date.now()) / 3600000 : risk.lead;
       var flowingHere = typeof FlowStatus!=='undefined'&&FlowStatus.flowingAtSeg&&FlowStatus.flowingAtSeg(desertSegOf(hit));
       if (!flowingHere && typeof FlowStatus!=='undefined'&&FlowStatus.arrivalForSegment) {
         var info = FlowStatus.arrivalForSegment(desertSegOf(hit), risk.when, until);
