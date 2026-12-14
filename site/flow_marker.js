@@ -11,7 +11,7 @@
   var FLOW_THR = 0.7, FLOW_MAX_SEGS = 150, gen = 0, layer = null, cached = [], viewTimer = 0;
   var reduceMq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var reduce = !!(reduceMq && reduceMq.matches);
-  function j(u) { return fetch(u, {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  function j(u) { return FloodData.json(u).catch(function () { return null; }); }
   function flowAny(r) {
     if (!r || !r.p) return false;
     for (var i = 0; i < r.p.length; i++) { var v = Number(r.p[i]); if (isFinite(v) && v >= FLOW_THR) return true; }

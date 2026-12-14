@@ -38,28 +38,30 @@ function myPointsPayload() {
 }
 function loadTapData() {
   if (tapCache) return tapCache;
-  function geo(url) { return fetch(url, {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : {features: []}; }); }
+  // Shared loader (data_cache.js): same file requested elsewhere = one request, one parsed copy (read-only here).
+  function geo(url) { return FloodData.json(url).catch(function (e) { if (typeof e === 'number') return {features: []}; throw e; }); }
+  function jsonOr(url, dflt) { return FloodData.json(url).catch(function () { return dflt; }); }
   tapCache = Promise.all([
     geo('data/risk_live.geojson'),
     geo('data/channel_segments.geojson'),
-    fetch('data/segment_risk.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+    jsonOr('data/segment_risk.json', null),
     geo('data/channel_segments_nondesert.geojson'),
-    fetch('data/segment_risk_nondesert.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch('data/id_map_nondesert_v2_to_v3b.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+    jsonOr('data/segment_risk_nondesert.json', null),
+    jsonOr('data/id_map_nondesert_v2_to_v3b.json', {}),
     geo('data/coverage.geojson'),
     fetch('data/risk_nondesert.geojson', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
       if (!t) return {features: []};
       try { return JSON.parse(t.replace(/\bNaN\b/g, 'null')); } catch (e) { return {features: []}; }
     }).catch(function () { return {features: []}; }),
-    geo('data/small_streams_nd.geojson').catch(function () { return {features: []}; }),
-    geo('data/small_streams_de.geojson').catch(function () { return {features: []}; }),
+    null, // small streams (low order): loaded on demand at zoom >= 11, see ensureTapExtras
+    null,
     geo('data/channel_extensions_desert.geojson').catch(function () { return {features: []}; }),
     geo('data/channel_extensions_nondesert.geojson').catch(function () { return {features: []}; }),
     // Flow duration (model estimate). Missing until the first hourly run writes them: null, no error.
-    fetch('data/segment_duration.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch('data/segment_duration_nondesert.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch('data/basins_display_outside.geojson', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch('data/segment_accuracy.json', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+    jsonOr('data/segment_duration.json', null),
+    jsonOr('data/segment_duration_nondesert.json', null),
+    jsonOr('data/basins_display_outside.geojson', null),
+    null, // segment accuracy: loaded with the first tap popup, see ensureTapExtras
     (typeof loadSegmentRadar === 'function' ? loadSegmentRadar() : Promise.resolve(null))
   ]).then(function (pair) {
     pair[0] = applyBasinDisplayOverride(pair[0], pair[14]);
@@ -106,15 +108,38 @@ function loadTapData() {
       if (sid != null) { northSids[String(sid)] = 1; if (f.properties.sub) northSub[String(sid)] = f.properties.sub; }
     });
     var smallLines = [];
-    [[pair[8], 'north'], [pair[9], 'desert']].forEach(function (pr) {
-      ((pr[0] && pr[0].features) || []).forEach(function (f) {
-        var g = f.geometry, d = parseInt(f.properties && f.properties.d, 10);
-        if (g && g.type === 'LineString' && g.coordinates && g.coordinates.length > 1 && isFinite(d)) smallLines.push({coords: g.coordinates, d: d, region: pr[1]});
-      });
-    });
-    return {smallLines: smallLines, nahal: nahal, lines: lines, northLines: northLines, risk: pair[2], northRisk: pair[4], dur: pair[12], northDur: pair[13], fc: pair[0], coverage: (pair[6] && pair[6].features) || [], northSids: northSids, northSub: northSub, idMap: pair[5] || {}, ndGeomVersion: geomVersion, dgGeomVersion: (pair[1] && pair[1].desert_geom_version) || DESERT_GEOM_VERSION, acc: pair[15] || {}, radar: pair[16] || window._radarFlags || null};
+    return {smallLines: smallLines, nahal: nahal, lines: lines, northLines: northLines, risk: pair[2], northRisk: pair[4], dur: pair[12], northDur: pair[13], fc: pair[0], coverage: (pair[6] && pair[6].features) || [], northSids: northSids, northSub: northSub, idMap: pair[5] || {}, ndGeomVersion: geomVersion, dgGeomVersion: (pair[1] && pair[1].desert_geom_version) || DESERT_GEOM_VERSION, acc: {}, radar: pair[16] || window._radarFlags || null};
   });
   return tapCache;
+}
+// Parts of the tap data that only a tap popup needs, loaded on demand instead of at start-up:
+// segment accuracy (badge) and the small low-order streams (used by smallHit, zoom >= 11 only).
+// Both end up on the same data object, so smallHit/accRecord read them exactly as before.
+var SMALL_STREAM_MINZ = 11;
+function ensureTapExtras(data) {
+  if (!data) return Promise.resolve(data);
+  var jobs = [];
+  if (!data._accP) {
+    data._accP = FloodData.json('data/segment_accuracy.json').catch(function () { return {}; }).then(function (a) { data.acc = a || {}; });
+  }
+  jobs.push(data._accP);
+  if (!data._smallP && typeof map !== 'undefined' && map && map.getZoom() >= SMALL_STREAM_MINZ) {
+    var srcs = [['data/small_streams_nd.geojson', 'north'], ['data/small_streams_de.geojson', 'desert']];
+    data._smallP = Promise.all(srcs.map(function (s) {
+      return FloodData.json(s[0]).catch(function () { return {features: []}; });
+    })).then(function (arr) {
+      var out = [];
+      arr.forEach(function (g, i) {
+        ((g && g.features) || []).forEach(function (f) {
+          var geom = f.geometry, d = parseInt(f.properties && f.properties.d, 10);
+          if (geom && geom.type === 'LineString' && geom.coordinates && geom.coordinates.length > 1 && isFinite(d)) out.push({coords: geom.coordinates, d: d, region: srcs[i][1]});
+        });
+      });
+      data.smallLines = out;
+    });
+  }
+  if (data._smallP) jobs.push(data._smallP);
+  return Promise.all(jobs).then(function () { return data; });
 }
 // Stream title on every tap: "נחל X (יובל של Y)" or just the name.
 // Y comes from flows_into when it is a named stream (not the sea / Dead Sea / Kinneret),
@@ -337,7 +362,7 @@ function openTap(lat, lon) {
   box.appendChild(el('div', null, 'בודקים את הערוץ…'));
   var popW = Math.min(250, Math.max(160, (window.innerWidth || 320) - 36));
   L.popup(tapPopupOptions(popW)).setLatLng([lat, lon]).setContent(box).openOn(map);
-  loadTapData().then(function (data) {
+  loadTapData().then(ensureTapExtras).then(function (data) {
     resolveTap(box, lat, lon, lat, lon, data, true);
   }).catch(function () {
     box.textContent = 'לא הצלחנו לטעון את שכבת הערוצים.';
@@ -887,7 +912,7 @@ function resnapNorthPoints() {
 // Light: only the two risk arrays load first; channel names/geometry load only if something is above 70%.
 var HOT_THR = 0.7, hotGen = 0;
 function hotRiskOnly() {
-  function j(u) { return fetch(u, {cache: 'no-cache'}).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  function j(u) { return FloodData.json(u).catch(function () { return null; }); }
   return Promise.all([j('data/segment_risk.json'), northEnabled() ? j('data/segment_risk_nondesert.json') : Promise.resolve(null)]);
 }
 function anyHot(r) {
