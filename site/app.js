@@ -3,12 +3,13 @@ const SRC=new URLSearchParams(location.search).get('src')==='demo'?'demo':'live'
 let UID=localStorage.uid;
 if(!/^u[a-z0-9]{6,20}$/.test(UID||'')){UID='u'+Math.random().toString(36).slice(2,10);localStorage.uid=UID;}
 let CFG,PREFS=loadPrefs(),VPS=[],map,riskL,streamL,vpL,baseL,borderL,jordanCtxL;
-// Basemaps. topo = OpenFreeMap vector tiles drawn by MapLibre GL (self-hosted in vendor/, lazy-loaded after the stream overlays are drawn). sat = EOX Sentinel-2 cloudless 2016 raster (WMTS layer s2cloudless_3857; 2017 and 2018+ are not allowed).
+// Basemaps. sat = EOX Sentinel-2 cloudless 2016 raster (WMTS layer s2cloudless_3857; 2017 and 2018+ are not allowed), the default for everyone. ofm = OpenFreeMap vector tiles drawn by MapLibre GL (self-hosted in vendor/, loaded only when the user picks it). topo = the Esri World_Topo_Map relief raster, as before (also what a saved 'topo' choice from earlier versions means).
 const OFM_STYLE='https://tiles.openfreemap.org/styles/positron';
 const OFM_ATTR='<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
 const EOX_ATTR='<a href="https://cloudless.eox.at" target="_blank" rel="noopener noreferrer">EOxCloudless</a> https://cloudless.eox.at by <a href="https://eox.at" target="_blank" rel="noopener noreferrer">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)';
 const BASEMAPS={
- topo:{vector:true,maxZoom:18},
+ ofm:{vector:true,maxZoom:18},
+ topo:{url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',attr:'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener noreferrer">Esri</a> | © Esri — Esri, DeLorme, NAVTEQ, TomTom, Intermap, iPC, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), GIS User Community',maxZoom:18,maxNativeZoom:16},
  sat:{url:'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg',attr:EOX_ATTR,maxZoom:17,maxNativeZoom:14}
 };
 const ML={base:'./vendor/',p:null,style:null,ready:false,sri:{css:'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK',js:'sha384-mOUQvCRm2/DQIVJqCO4e7dXeR/um2YNLfDInP0aGl4Yk4BAn8KK/gVY3AowUXTNV',plugin:'sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS'}};
@@ -49,12 +50,12 @@ function satLayer(){const s=BASEMAPS.sat;return L.tileLayer(s.url,{attribution:s
 // Leaflet layer that shows the OpenFreeMap vector basemap once MapLibre has loaded. The map and overlays render first; the basemap fades in.
 // If WebGL or the library or the style is unavailable it falls back to the light raster satellite layer and fires basemapfallback.
 const VectorBase=L.Layer.extend({
- options:{attribution:OFM_ATTR,defer:false,maxZoom:BASEMAPS.topo.maxZoom},
+ options:{attribution:OFM_ATTR,defer:false,maxZoom:BASEMAPS.ofm.maxZoom},
  initialize(o){L.setOptions(this,o);},
  onAdd(map){
   this._map=map;this._live=true;
   L.DomUtil.addClass(map.getContainer(),'base-topo');
-  if(!this.options.defer||ML.ready)this._begin();else this._wait();
+  if(this.options.defer&&!ML.ready)this._wait();else this._begin();
  },
  onRemove(map){
   this._live=false;
@@ -66,7 +67,7 @@ const VectorBase=L.Layer.extend({
  },
  bringToBack(){return this;},
  _wait(){
-  // Start only when the page and the stream overlays are done: after the window load event, then 300 ms with no new Path layers added. Loading and parsing MapLibre never competes with the first render or with drawing the streams, and a script added before load would also delay the load event. Hard limit 2.5 s.
+  // Only for a saved OpenFreeMap choice at page load: start MapLibre after the window load event, then 300 ms with no new stream layers (hard limit 2.5 s), so the streams are drawn first. A later selection by the user starts at once.
   const map=this._map;let q=0,done=false;
   const go=()=>{if(done)return;done=true;map.off('layeradd',seen);removeEventListener('load',arm);clearTimeout(q);clearTimeout(t);
    (window.requestIdleCallback||function(f){return setTimeout(f,150);})(()=>this._begin(),{timeout:500});};
@@ -100,15 +101,16 @@ const VectorBase=L.Layer.extend({
   map.fire('basemapfallback');
  }
 });
-// Light default for phones that cannot afford the vector basemap: data saver on, 2g/3g connection, or 2 GB of memory or less. An explicit choice in the selector always wins.
-function lowEnd(){try{const c=navigator.connection||{};return !!(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||'')||(navigator.deviceMemory&&navigator.deviceMemory<=2));}catch(e){return false;}}
 function basemapKind(kind){
- if(kind==='street'||!BASEMAPS[kind])return 'topo';
+ if(kind==='street')return 'topo';
+ if(!BASEMAPS[kind])return 'sat';
  return kind;
 }
 function addBasemap(target,kind){
  kind=basemapKind(kind);
- const layer=kind==='topo'?new VectorBase({defer:target===map}):satLayer();
+ let layer;
+ if(kind==='ofm')layer=new VectorBase({defer:target===map&&document.readyState!=='complete'});
+ else{const spec=BASEMAPS[kind];layer=L.tileLayer(spec.url,{attribution:spec.attr,maxZoom:spec.maxZoom,maxNativeZoom:spec.maxNativeZoom});}
  layer.addTo(target);
  layer.bringToBack();
  return layer;
@@ -351,9 +353,9 @@ function loadJordanContext(){
   raiseOverlays();
  });
 }
-function setMainBase(kind,auto){
+function setMainBase(kind){
  kind=basemapKind(kind);
- if(!auto)try{localStorage.basemap=kind;}catch(e){}
+ try{localStorage.basemap=kind;}catch(e){}
  const sel=$('#base');if(sel&&sel.value!==kind)sel.value=kind;
  if(baseL)map.removeLayer(baseL);
  baseL=addBasemap(map,kind);
@@ -503,12 +505,10 @@ async function init(){
  L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
  addNameAttribution(map);
  map.on('zoomend',()=>{if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}applySmall();});
- let savedBase='topo';
- let autoBase=false;
- try{savedBase=localStorage.basemap||'';}catch(e){}
- if(!savedBase){savedBase=lowEnd()?'sat':'topo';autoBase=true;}
+ let savedBase='sat';
+ try{savedBase=localStorage.basemap||'sat';}catch(e){}
  map.on('basemapfallback',()=>{const sel=$('#base');if(sel&&sel.value!=='sat')sel.value='sat';});
- setMainBase(savedBase,autoBase);
+ setMainBase(savedBase);
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
  $('#per').onchange=()=>{loadRisk();if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}};

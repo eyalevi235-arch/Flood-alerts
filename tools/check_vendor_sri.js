@@ -18,9 +18,12 @@ Object.keys(sri).forEach(function (k) {
 });
 var html = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8');
 var csp = (html.match(/Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
-ok(csp && !/arcgisonline|esri/i.test(csp), 'CSP has no Esri host');
+var img=(csp.match(/img-src[^;]*/)||[''])[0];
+ok(csp && !/services\.arcgisonline/.test(csp) && /server\.arcgisonline\.com/.test(img) && csp.replace(img,'').indexOf('arcgisonline')<0, 'CSP allows server.arcgisonline.com in img-src only (Esri relief)');
+ok(!/World_Imagery/.test(app), 'Esri satellite imagery is not used');
 ok(/img-src[^;]*tiles\.openfreemap\.org/.test(csp) && /connect-src[^;]*tiles\.openfreemap\.org/.test(csp) && /img-src[^;]*tiles\.maps\.eox\.at/.test(csp), 'CSP allows OpenFreeMap and EOX tiles');
 ok(/worker-src 'self'(;|$)/.test(csp) && csp.indexOf('blob:') < 0, "CSP worker-src is 'self' only (no blob:)");
-ok(!/arcgisonline|esri\.com/i.test(app), 'site/app.js has no Esri URL');
+ok(/World_Topo_Map/.test(app) && /Powered by /.test(app), 'Esri relief layer is present with Powered by Esri');
+ok(/savedBase='sat'/.test(app) && /localStorage\.basemap\|\|'sat'/.test(app), 'default basemap is satellite');
 ok(/s2cloudless_3857/.test(app) && !/s2cloudless-20(17|18|19|2\d)/.test(app), 'satellite layer is s2cloudless_3857 (2016) only');
 process.exit(bad);
