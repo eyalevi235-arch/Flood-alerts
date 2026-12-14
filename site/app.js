@@ -221,12 +221,12 @@ async function loadNorth(){
  const gen=++northGen;
  if(northL){map.removeLayer(northL);northL=null;}
  if(!northOn())return;
- const gj=await jget('data/channel_segments_nondesert.geojson',null);
+ let gj=await jget('data/channel_segments_nondesert.geojson',null);
  if(gen!==northGen||!northOn())return;
  if(!gj||!Array.isArray(gj.features))return;
  const ext=await jget('data/channel_extensions_nondesert.geojson',null);
  if(gen!==northGen||!northOn())return;
- if(ext&&Array.isArray(ext.features)){const per={};gj.features.forEach(f=>{const q=f.properties||{};if(ndPerennial(q))per[Number(q.id)]=1;});gj.features=gj.features.concat(ext.features.filter(f=>f.properties&&Number(f.properties.ext)===1).map(f=>{f.properties._srcPer=!!per[Number(f.properties.src_seg)];return f;}));}
+ if(ext&&Array.isArray(ext.features)){const per={};gj.features.forEach(f=>{const q=f.properties||{};if(ndPerennial(q))per[Number(q.id)]=1;});gj={...gj,features:gj.features.concat(ext.features.filter(f=>f.properties&&Number(f.properties.ext)===1).map(f=>({...f,properties:{...f.properties,_srcPer:!!per[Number(f.properties.src_seg)]}})))};}
  const risk=await jget('data/segment_risk_nondesert.json',null);
  const probs=risk&&Array.isArray(risk.p)?risk.p:[];
  window._fromRadarNd=parseSourceFlags(risk&&risk.from_radar,probs.length);
@@ -264,7 +264,7 @@ function setMainBase(kind){
  baseL=addBasemap(map,kind);
  raiseOverlays();
 }
-const api=p=>fetch(p,{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.json()});
+const api=p=>FloodData.json(p);
 const jget=(p,d)=>api(p).catch(()=>d);
 const PAGES=['map','points','alerts','report','feedback','set'];
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
@@ -414,7 +414,7 @@ async function init(){
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
  $('#per').onchange=()=>{loadRisk();if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}};
- Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g.features=g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1));if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);window._radarUpDe=parseSourceFlags(sr&&sr.radar_up,sr&&Array.isArray(sr.p)?sr.p.length:0);streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[],window._fromRadarDe),interactive:false}).addTo(map);syncYellowOutline(streamL);raiseOverlays();});
+ Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g={...g,features:g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1))};if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);window._radarUpDe=parseSourceFlags(sr&&sr.radar_up,sr&&Array.isArray(sr.p)?sr.p.length:0);streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[],window._fromRadarDe),interactive:false}).addTo(map);syncYellowOutline(streamL);raiseOverlays();});
  const north=$('#north');
  if(north){
   if(localStorage.north_layer==='0')north.checked=false;
