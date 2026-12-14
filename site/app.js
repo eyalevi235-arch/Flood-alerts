@@ -3,17 +3,106 @@ const SRC=new URLSearchParams(location.search).get('src')==='demo'?'demo':'live'
 let UID=localStorage.uid;
 if(!/^u[a-z0-9]{6,20}$/.test(UID||'')){UID='u'+Math.random().toString(36).slice(2,10);localStorage.uid=UID;}
 let CFG,PREFS=loadPrefs(),VPS=[],map,riskL,streamL,vpL,baseL,borderL,jordanCtxL;
+// Basemaps. topo = OpenFreeMap vector tiles drawn by MapLibre GL (self-hosted in vendor/, lazy-loaded after the stream overlays are drawn). sat = EOX Sentinel-2 cloudless 2016 raster (WMTS layer s2cloudless_3857; 2017 and 2018+ are not allowed).
+const OFM_STYLE='https://tiles.openfreemap.org/styles/positron';
+const OFM_ATTR='<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
+const EOX_ATTR='<a href="https://cloudless.eox.at" target="_blank" rel="noopener noreferrer">EOxCloudless</a> https://cloudless.eox.at by <a href="https://eox.at" target="_blank" rel="noopener noreferrer">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)';
 const BASEMAPS={
- topo:{url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',attr:'© Esri — Esri, DeLorme, NAVTEQ, TomTom, Intermap, iPC, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), GIS User Community',maxZoom:18,maxNativeZoom:16},
- sat:{url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',attr:'© Esri — Esri, Maxar, Earthstar Geographics, GIS User Community',maxZoom:18,maxNativeZoom:17}
+ topo:{vector:true,maxZoom:18},
+ sat:{url:'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg',attr:EOX_ATTR,maxZoom:17,maxNativeZoom:14}
 };
+const ML={base:'./vendor/',p:null,style:null,ready:false,sri:{css:'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK',js:'sha384-mOUQvCRm2/DQIVJqCO4e7dXeR/um2YNLfDInP0aGl4Yk4BAn8KK/gVY3AowUXTNV',plugin:'sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS'}};
+function glOK(){try{const c=document.createElement('canvas');const g=c.getContext('webgl2')||c.getContext('webgl');if(!g)return false;const x=g.getExtension('WEBGL_lose_context');if(x)x.loseContext();return true;}catch(e){return false;}}
+function loadAsset(kind,url,sri){return new Promise((ok,bad)=>{
+ const n=document.createElement(kind==='css'?'link':'script');
+ if(kind==='css'){n.rel='stylesheet';n.href=url;}else{n.src=url;n.async=true;}
+ n.integrity=sri;n.crossOrigin='anonymous';
+ n.onload=()=>ok();n.onerror=()=>bad(new Error('asset '+url));
+ document.head.appendChild(n);
+});}
+function loadMaplibre(){
+ if(ML.p)return ML.p;
+ ML.p=(async()=>{
+  if(!glOK())throw new Error('no webgl');
+  await Promise.all([loadAsset('css',ML.base+'maplibre-gl.css',ML.sri.css),loadAsset('js',ML.base+'maplibre-gl-csp.js',ML.sri.js)]);
+  await loadAsset('js',ML.base+'leaflet-maplibre-gl.js',ML.sri.plugin);
+  maplibregl.setWorkerUrl(new URL(ML.base+'maplibre-gl-csp-worker.js',location.href).href);
+  ML.ready=true;
+ })();
+ ML.p.catch(()=>{ML.p=null;});
+ return ML.p;
+}
+// The vector labels are Hebrew/Arabic names; MapLibre has no right-to-left text shaper without an extra plugin, so Hebrew would render reversed. Labels use the English or Latin name only (places with no Latin name are left unlabelled).
+function ofmStyle(){
+ if(ML.style)return ML.style;
+ ML.style=fetch(OFM_STYLE).then(r=>{if(!r.ok)throw new Error('style '+r.status);return r.json();}).then(st=>{
+  (st.layers||[]).forEach(l=>{
+   const t=l.layout&&l.layout['text-field'];
+   if(Array.isArray(t)&&t[0]==='case'&&JSON.stringify(t).indexOf('name:nonlatin')>=0)l.layout['text-field']=['coalesce',['get','name_en'],['get','name:latin']];
+  });
+  return st;
+ });
+ ML.style.catch(()=>{ML.style=null;});
+ return ML.style;
+}
+function satLayer(){const s=BASEMAPS.sat;return L.tileLayer(s.url,{attribution:s.attr,maxZoom:s.maxZoom,maxNativeZoom:s.maxNativeZoom});}
+// Leaflet layer that shows the OpenFreeMap vector basemap once MapLibre has loaded. The map and overlays render first; the basemap fades in.
+// If WebGL or the library or the style is unavailable it falls back to the light raster satellite layer and fires basemapfallback.
+const VectorBase=L.Layer.extend({
+ options:{attribution:OFM_ATTR,defer:false,maxZoom:BASEMAPS.topo.maxZoom},
+ onAdd(map){
+  this._map=map;this._live=true;
+  L.DomUtil.addClass(map.getContainer(),'base-topo');
+  if(!this.options.defer||ML.ready)this._begin();else this._wait();
+ },
+ onRemove(map){
+  this._live=false;
+  if(this._cancel)this._cancel();
+  clearTimeout(this._rt);clearTimeout(this._ft);
+  if(this._gl){map.removeLayer(this._gl);this._gl=null;}
+  if(this._fb){map.removeLayer(this._fb);this._fb=null;}
+  L.DomUtil.removeClass(map.getContainer(),'base-topo');
+ },
+ bringToBack(){return this;},
+ _wait(){
+  const map=this._map;let done=false;let t=0;
+  const go=()=>{if(done)return;done=true;map.off('layeradd',seen);clearTimeout(t);
+   (window.requestIdleCallback||function(f){return setTimeout(f,150);})(()=>this._begin(),{timeout:1500});};
+  const seen=e=>{if(e.layer instanceof L.Path)go();};
+  t=setTimeout(go,4000);
+  map.on('layeradd',seen);
+  this._cancel=()=>{done=true;map.off('layeradd',seen);clearTimeout(t);};
+ },
+ _begin(){
+  if(!this._live)return;
+  Promise.all([loadMaplibre(),ofmStyle()]).then(res=>{
+   if(!this._live)return;
+   const map=this._map;
+   const gl=L.maplibreGL({style:res[1],attributionControl:{customAttribution:OFM_ATTR},pixelRatio:Math.min(window.devicePixelRatio||1,2),fadeDuration:120});
+   this._gl=gl;gl.addTo(map);
+   const m=gl.getMaplibreMap(),box=gl.getContainer();
+   const show=()=>{clearTimeout(this._ft);L.DomUtil.addClass(box,'gl-ready');};
+   m.once('load',show);
+   this._rt=setTimeout(()=>L.DomUtil.addClass(box,'gl-ready'),12000);
+   this._ft=setTimeout(()=>{if(!m.loaded())this._fallback();},15000);
+  }).catch(()=>this._fallback());
+ },
+ _fallback(){
+  if(!this._live||this._fb)return;
+  const map=this._map;
+  if(this._gl){try{map.removeLayer(this._gl);}catch(e){}this._gl=null;}
+  this._fb=satLayer().addTo(map);
+  this._fb.bringToBack();
+  map.fire('basemapfallback');
+ }
+});
 function basemapKind(kind){
  if(kind==='street'||!BASEMAPS[kind])return 'topo';
  return kind;
 }
 function addBasemap(target,kind){
- const spec=BASEMAPS[basemapKind(kind)];
- const layer=L.tileLayer(spec.url,{attribution:spec.attr,maxZoom:spec.maxZoom,maxNativeZoom:spec.maxNativeZoom,subdomains:spec.subdomains||'abc'});
+ kind=basemapKind(kind);
+ const layer=kind==='topo'?new VectorBase({defer:target===map}):satLayer();
  layer.addTo(target);
  layer.bringToBack();
  return layer;
@@ -410,6 +499,7 @@ async function init(){
  map.on('zoomend',()=>{if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}applySmall();});
  let savedBase='topo';
  try{savedBase=localStorage.basemap||'topo';}catch(e){}
+ map.on('basemapfallback',()=>{const sel=$('#base');if(sel&&sel.value!=='sat')sel.value='sat';});
  setMainBase(savedBase);
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}

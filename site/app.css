@@ -276,3 +276,8 @@ main:focus{outline:none}
 .tap-acc-yellow{box-shadow:0 0 0 1px #1a1a1a}
 .al-more{margin-top:4px}
 .al-more summary{cursor:pointer}
+/* Basemap: the map and streams render first, the OpenFreeMap vector basemap (MapLibre) fades in when ready. */
+.leaflet-container.base-topo{background:#f8f4f0}
+.leaflet-gl-layer{opacity:0;transition:opacity .5s ease}
+.leaflet-gl-layer.gl-ready{opacity:1}
+@media (prefers-reduced-motion:reduce){.leaflet-gl-layer{transition:none}}

@@ -1,4 +1,6 @@
-const C='flood-v89',SHELL=['./','./index.html','./data_cache.js','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
+const C='flood-v90',SHELL=['./','./index.html','./data_cache.js','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
+// MapLibre files are big (about 370 KB gzipped) and only the vector topo basemap needs them, so they are not part of the install-time shell. They are cached on first use, cache-first, in a cache named by the library version (kept across app version bumps).
+const V='flood-vendor-maplibre-5.24.1';
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(C);
  await Promise.all(SHELL.map(async u=>{
@@ -8,12 +10,16 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  }));
  await self.skipWaiting();
 })()));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=C&&x!=V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Same-origin only. Basemap tiles stay a direct browser request so the provider sees the page referrer.
 self.addEventListener('fetch',e=>{
  if(e.request.method!='GET')return;
  const url=new URL(e.request.url);
  if(url.origin!==self.location.origin)return;
+ if(/\/vendor\/(maplibre-gl|leaflet-maplibre-gl)[^\/]*$/.test(url.pathname)){
+  e.respondWith(caches.open(V).then(c=>c.match(e.request).then(h=>h||fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}))));
+  return;
+ }
  e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request)));
 });
 self.addEventListener('push',e=>{
