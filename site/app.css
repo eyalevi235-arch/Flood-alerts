@@ -98,7 +98,7 @@ fieldset{border:1px solid #ccd;border-radius:8px;margin:8px 0;padding:8px}
  .tap-icon-v{font-size:12px}
 }
 .leaflet-popup-content{direction:rtl;text-align:right;overflow:auto;-webkit-overflow-scrolling:touch}
-.has-acc{position:relative;padding-top:18px}
+.has-acc{position:relative;padding-top:26px}
 .tap-acc{position:absolute;top:2px;right:0;z-index:2;max-width:70%;font-size:12px;font-weight:700;line-height:1.2;padding:2px 6px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .tap-acc-green{background:#d8efd8;color:#0f5a22}
 .tap-acc-lightgreen{background:#e7f3d4;color:#35590f}
@@ -109,7 +109,7 @@ fieldset{border:1px solid #ccd;border-radius:8px;margin:8px 0;padding:8px}
 .tap-acc-medium{opacity:.95}
 .tap-acc-high{opacity:1}
 @media (max-width:480px){
- .has-acc{padding-top:16px}
+ .has-acc{padding-top:26px}
  .tap-acc{font-size:12px;padding:2px 5px}
 }
 
