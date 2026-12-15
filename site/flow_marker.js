@@ -1,4 +1,9 @@
 // Animated flow waves on streams with segment probability p >= 0.7
+// Only when the flow is actual or imminent: a confirmed "זורם עכשיו" tag, radar ETA status 3
+// ("כנראה זורם עכשיו"), arrival within the next FLOW_NEAR_H hours (the project's ~3 h lead-time goal),
+// or an arrival that already passed but is still inside the estimated flow duration.
+// A hot segment whose arrival is later (forecast only) gets no moving wave: it is drawn with a static,
+// pale, thin dotted overlay (.flood-flow-later) so it does not look like flow happening now.
 // (same set as today's red dots and the "above 70%" panel — not the usually-lower
 // alert threshold thrFor, which is typically ~0.3).
 // Direction: segment coordinates are stored upstream -> downstream (tools/precompute_segments*.py, stage 3),
@@ -9,6 +14,7 @@
 (function () {
   'use strict';
   var FLOW_THR = 0.7, FLOW_MAX_SEGS = 150, gen = 0, layer = null, cached = [], viewTimer = 0;
+  var FLOW_NEAR_H = 3, LATER_GRACE_H = 6, clockTimer = 0;
   var reduceMq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var reduce = !!(reduceMq && reduceMq.matches);
   function j(u) { return FloodData.json(u).catch(function () { return null; }); }
@@ -16,6 +22,52 @@
     if (!r || !r.p) return false;
     for (var i = 0; i < r.p.length; i++) { var v = Number(r.p[i]); if (isFinite(v) && v >= FLOW_THR) return true; }
     return false;
+  }
+
+  function nnum(v) { if (v == null || v === '') return null; var n = Number(v); return isFinite(n) ? n : null; }
+  // Hours from now until the segment's forecast arrival, from the arrival datetime when known.
+  function segLeadH(r, id, north, now) {
+    if (!r) return null;
+    var FS = window.FlowStatus;
+    if (!north && FS && FS.arrivalForSegment && FS.leadHours) {
+      try {
+        var when0 = null, em0 = r.em ? r.em[id] : -1;
+        if (em0 != null && em0 !== -1 && r.t0) when0 = new Date((r.t0 + em0 * 60) * 1000);
+        var info = FS.arrivalForSegment(id, when0, r.lead ? r.lead[id] : null);
+        if (info && info.source === 'radar') {
+          if (info.st === 3) return {now: true, lead: 0};
+          var lr = FS.leadHours(info);
+          if (lr != null) return {now: false, lead: lr};
+        }
+      } catch (e) {}
+    }
+    var em = r.em ? nnum(r.em[id]) : null;
+    if (em != null && em !== -1 && r.t0) return {now: false, lead: ((r.t0 + em * 60) * 1000 - now) / 3600000};
+    var lead = r.lead ? nnum(r.lead[id]) : null;
+    if (lead == null) return null;
+    // lead counts from the forecast issue time: shift to now.
+    if (r.t0) lead -= (now - r.t0 * 1000) / 3600000;
+    return {now: false, lead: lead};
+  }
+  // 'flow' = actual / imminent (moving wave), 'later' = forecast only (static pale dots).
+  function flowPhase(line, data, now) {
+    var north = line.region === 'north';
+    var id = line.id;
+    var FS = window.FlowStatus;
+    if (!north && FS && FS.flowingAtSeg && FS.flowingAtSeg(id)) return 'flow';
+    var r = north ? data.northRisk : data.risk;
+    var a = segLeadH(r, id, north, now);
+    if (!a) return 'later';
+    if (a.now) return 'flow';
+    var lead = a.lead;
+    if (lead <= FLOW_NEAR_H && lead >= 0) return 'flow';
+    if (lead < 0) {
+      var d = north ? data.northDur : data.dur;
+      var dur = d && Array.isArray(d.dur) ? nnum(d.dur[id]) : null;
+      if (dur == null && d && Array.isArray(d.duration)) dur = nnum(d.duration[id]);
+      if (-lead <= (dur != null && dur > 0 ? dur : LATER_GRACE_H)) return 'flow';
+    }
+    return 'later';
   }
   function key(c) { return c[0].toFixed(4) + ',' + c[1].toFixed(4); }
   function ll(pts) {
@@ -35,12 +87,13 @@
   // Every connected upstream -> downstream chain of hot segments (not only the longest per name).
   function chains(segs) {
     var byStart = {}, isNext = {};
-    segs.forEach(function (s, i) { byStart[key(s.coords[0])] = i; });
-    segs.forEach(function (s, i) { var n = byStart[key(s.coords[s.coords.length - 1])]; if (n != null && n !== i) { s.next = n; isNext[n] = 1; } });
+    // Chain only segments in the same phase, so a forecast-only stretch never inherits the moving wave.
+    segs.forEach(function (s, i) { byStart[s.phase + '|' + key(s.coords[0])] = i; });
+    segs.forEach(function (s, i) { var n = byStart[s.phase + '|' + key(s.coords[s.coords.length - 1])]; if (n != null && n !== i) { s.next = n; isNext[n] = 1; } });
     var out = [];
     segs.forEach(function (s, i) {
       if (isNext[i]) return;
-      var pts = [], seen = {}, k = i, maxP = 0, nSeg = 0;
+      var pts = [], seen = {}, k = i, maxP = 0, nSeg = 0, phase = segs[i].phase;
       while (k != null && !seen[k]) {
         seen[k] = 1;
         var sg = segs[k];
@@ -49,20 +102,20 @@
         nSeg++;
         k = sg.next;
       }
-      if (pts.length >= 2 && nSeg) out.push({pts: pts, p: maxP, nSeg: nSeg, bounds: boundsOf(pts)});
+      if (pts.length >= 2 && nSeg) out.push({pts: pts, p: maxP, nSeg: nSeg, bounds: boundsOf(pts), phase: phase});
     });
     out.sort(function (a, b) { return b.p - a.p; });
     return out;
   }
   function collect(data) {
-    var segs = [];
+    var segs = [], now = Date.now();
     linesForSnap(data).forEach(function (line) {
       if (line.ext || !line.coords || line.coords.length < 2) return;
       var r = line.region === 'north' ? data.northRisk : data.risk;
       if (!r || !r.p || line.id < 0 || line.id >= r.p.length) return;
       var p = Number(r.p[line.id]);
       if (!isFinite(p) || p < FLOW_THR) return;
-      segs.push({coords: line.coords, p: p});
+      segs.push({coords: line.coords, p: p, phase: flowPhase(line, data, now)});
     });
     return chains(segs);
   }
@@ -115,16 +168,16 @@
       if (!g.pts || g.pts.length < 2) return;
       L.polyline(ll(g.pts), {
         pane: 'flowPane',
-        className: reduce ? 'flood-flow-wave-static' : 'flood-flow-wave',
+        className: g.phase === 'later' ? 'flood-flow-later' : (reduce ? 'flood-flow-wave-static' : 'flood-flow-wave'),
         color: '#e7f7ff',
-        weight: 4.5,
-        opacity: 0.95,
+        weight: g.phase === 'later' ? 2 : 4.5,
+        opacity: g.phase === 'later' ? 0.7 : 0.95,
         lineCap: 'butt',
         lineJoin: 'round',
         interactive: false,
         bubblingMouseEvents: false
       }).addTo(layer);
-      if (!reduce) return;
+      if (!reduce || g.phase === 'later') return;
       var pa = path(g.pts);
       if (!(pa.len > 0)) return;
       var m = at(pa, 0.5), m2 = at(pa, Math.min(1, 0.5 + 0.02));
@@ -158,6 +211,8 @@
     if (cached.length) draw(pick(cached));
   }
   document.addEventListener('visibilitychange', syncPause);
+  // Re-evaluate the phase every 5 minutes, so a forecast-only segment switches to the moving wave when its arrival gets close.
+  clockTimer = setInterval(function () { if (visible()) refresh(); }, 300000);
   window.addEventListener('hashchange', function () { setTimeout(syncPause, 60); });
   if (reduceMq) {
     if (reduceMq.addEventListener) reduceMq.addEventListener('change', onReduce);
