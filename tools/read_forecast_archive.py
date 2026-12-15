@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read the published-forecast archive (branch forecast-archive).
+"""Read the published-forecast archive (monthly blocks stored as assets of the GitHub release "forecast-archive").
 
 Answers "what was published at time T for segment X", lists snapshots, or dumps a whole snapshot.
 
@@ -10,42 +10,72 @@ Examples:
   python tools/read_forecast_archive.py --at 2026-12-16T03:00Z --dump snap.json
   python tools/read_forecast_archive.py --timeline --segment 1234 --region desert --csv
 
-The archive is read from a local clone (--archive-dir, default .forecast_archive) or, if missing,
-fetched from origin into .forecast_archive. --at picks the latest snapshot published at or before T
+The monthly blocks are downloaded from the public release into --archive-dir (default .forecast_archive);
+with --no-fetch only the local files are read. --at picks the latest snapshot published at or before T
 (that is what the site was showing at T, until the next deploy).
 Times without a zone are UTC unless --tz is given.
 """
 from __future__ import annotations
 
-import argparse, csv, json, os, subprocess, sys
+import argparse, csv, json, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forecast_archive_codec as codec
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BRANCH = os.environ.get('FORECAST_ARCHIVE_BRANCH', 'forecast-archive')
-
-
-def git(args, cwd, check=True):
-    r = subprocess.run(['git'] + args, cwd=cwd, capture_output=True, text=True)
-    if check and r.returncode != 0:
-        raise RuntimeError('git ' + ' '.join(args[:2]) + ': ' + (r.stderr or r.stdout).strip()[-300:])
-    return r
+RELEASE_TAG = os.environ.get('FORECAST_ARCHIVE_RELEASE', 'forecast-archive')
+REPO_SLUG = os.environ.get('GITHUB_REPOSITORY', 'eyalevi235-arch/Flood-alerts')
 
 
 def ensure_archive(adir, fetch=True):
-    if not os.path.isdir(os.path.join(adir, '.git')):
-        if not fetch:
-            raise SystemExit(f'archive dir {adir} not found')
-        os.makedirs(adir, exist_ok=True)
-        git(['init', '-q'], adir)
-        url = git(['remote', 'get-url', 'origin'], ROOT).stdout.strip()
-        git(['remote', 'add', 'origin', url], adir)
-    if fetch:
-        git(['fetch', '-q', '--no-tags', 'origin', f'+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}'], adir, check=False)
-    if git(['rev-parse', '-q', '--verify', f'refs/remotes/origin/{BRANCH}'], adir, check=False).returncode == 0:
-        git(['checkout', '-q', '-B', BRANCH, f'refs/remotes/origin/{BRANCH}'], adir)
+    """Download the monthly blocks from the public forecast-archive release into adir/blocks."""
+    bdir = os.path.join(adir, 'blocks')
+    os.makedirs(bdir, exist_ok=True)
+    if not fetch:
+        return adir
+    import urllib.request
+    req = urllib.request.Request(f'https://api.github.com/repos/{REPO_SLUG}/releases/tags/{RELEASE_TAG}',
+                                 headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'flood-archive'})
+    tok = os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN')
+    if tok:
+        req.add_header('Authorization', 'Bearer ' + tok)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            rel = json.load(r)
+    except Exception as e:
+        print(f'release {RELEASE_TAG} not available ({type(e).__name__}); using local files only', file=sys.stderr)
+        return adir
+    assets = rel.get('assets') or []
+    months = {}
+    for a in assets:
+        n = a.get('name') or ''
+        m = re.match(re.escape(RELEASE_TAG) + r'-(\d{4}-\d{2})\.xz(?:\.new-\d+)?$', n)
+        if m:
+            months.setdefault(m.group(1), []).append(a)
+    for month, aa in months.items():
+        parts = []
+        for a in aa:
+            try:
+                with urllib.request.urlopen(urllib.request.Request(a['browser_download_url'], headers={'User-Agent': 'flood-archive'}), timeout=120) as r:
+                    parts.append(codec.decode_block(r.read(), ROOT))
+            except Exception as e:
+                print(f'asset {a.get("name")} download failed ({type(e).__name__})', file=sys.stderr)
+        if not parts:
+            continue
+        merged = {}
+        for lst in parts:
+            for s in lst:
+                cur = merged.get(s['published_utc'])
+                if cur is None:
+                    merged[s['published_utc']] = s
+                else:
+                    d = set(cur.get('_dups') or []) | set(s.get('_dups') or [])
+                    if d:
+                        cur['_dups'] = sorted(d)
+        snaps = sorted(merged.values(), key=lambda s: s['published_utc'])
+        with open(os.path.join(bdir, f'{month}.xz'), 'wb') as fh:
+            fh.write(codec.encode_block(snaps, ROOT))
     return adir
 
 

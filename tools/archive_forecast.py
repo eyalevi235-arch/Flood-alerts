@@ -2,8 +2,10 @@
 """Archive what the hourly-forecast workflow is about to publish (compact public model outputs only).
 
 Reads the final site/data files (after the radar-backed flags / radar ETA were attached), builds one
-allowlisted snapshot, and commits it to the separate branch forecast-archive (never to main, never
-under site/, so the Pages artifact is unchanged).
+allowlisted snapshot, adds it to the monthly block blocks/YYYY-MM.xz (UTC month), and, with --upload,
+stores that block as an asset of the single GitHub release "forecast-archive"
+(asset name forecast-archive-YYYY-MM.xz). No archive data is committed to any branch, nothing is
+force-pushed, and the Pages artifact is unchanged.
 
 Stored per snapshot (arrays indexed by segment id, exactly as published):
   desert     segment_risk.json            p, lead, em, from_radar, radar_up, tp, tm
@@ -13,28 +15,27 @@ Stored per snapshot (arrays indexed by segment id, exactly as published):
   flowing_now items, alerts (viewpoint probabilities / ETA), duration dur/cat
 No rain amounts, no grids, no hydro fields, no config.json (it holds the subscription URL).
 
-Layout on forecast-archive (UTC days):
-  snapshots/YYYY/MM/DD/HHMMSSZ.json     one uncompressed JSON per published deploy
-  snapshots/YYYY/MM/DD/HHMMSSZ.dup      marker: identical content was published again (points to the first)
-Uncompressed on purpose: git pack delta compression between consecutive snapshots is ~3x smaller
-than separate gzip files.
+Replacing an asset: the new block is uploaded first under a temporary name, the old asset is deleted
+only after the upload succeeded, then the new asset is renamed. If a run dies in between, the reader
+also looks at leftover temporary assets, so no snapshot is lost.
 
 Usage:
-  python tools/archive_forecast.py                 # commit into .forecast_archive (local git only)
-  python tools/archive_forecast.py --push          # also push to origin forecast-archive (retries)
-  python tools/archive_forecast.py --site-dir DIR --archive-dir DIR
-Env: FORECAST_ARCHIVE_BRANCH (default forecast-archive), GITHUB_RUN_ID, GITHUB_EVENT_NAME.
+  python tools/archive_forecast.py                 # update .forecast_archive/blocks locally
+  python tools/archive_forecast.py --upload        # also sync with the GitHub release (GITHUB_TOKEN/GH_TOKEN)
+Env: FORECAST_ARCHIVE_RELEASE (default forecast-archive), GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_EVENT_NAME.
 Always exits 0 unless --strict: archiving must never fail a deploy.
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, time
+import argparse, hashlib, json, os, re, subprocess, sys, time, urllib.request, urllib.error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forecast_archive_codec as codec
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BRANCH = os.environ.get('FORECAST_ARCHIVE_BRANCH', 'forecast-archive')
+RELEASE_TAG = os.environ.get('FORECAST_ARCHIVE_RELEASE', 'forecast-archive')
+REPO_SLUG = os.environ.get('GITHUB_REPOSITORY', 'eyalevi235-arch/Flood-alerts')
+API = 'https://api.github.com'
 SCHEMA = 'forecast_archive.v1'
 
 DESERT_KEYS = ('p', 'lead', 'em', 'from_radar', 'radar_up', 'tp', 'tm')
@@ -47,7 +48,6 @@ ALERT_KEYS = ('point', 'prob', 'eta_first_wave', 'eta_peak', 'hours_until_first_
 DUR_KEYS = ('dur', 'cat')
 DS_KEYS = ('mode', 'source', 'reason', 'radar_issued_utc', 'radar_frame_utc', 'model')
 
-# Same public-data guards as tools/check_json_strict.py / strip_public_rain.py.
 NO_PUBLIC = re.compile(r'(^|_)rain|(^|_)mm(_|$)|gauge|station|dbz|precip', re.I)
 HYDRO = {'station', 'station_sid', 'station_km', 'n_events', 'lag_from_rain_start_h',
          'lag_from_peak_rain_h', 'median_peak_m3s', 'lag_time_note'}
@@ -143,52 +143,6 @@ def forbidden_keys(o, found=None):
     return found
 
 
-def content_hash(snap):
-    """Hash of the published content, ignoring publish time and run metadata."""
-    s = dict(snap)
-    s.pop('published_utc', None)
-    m = dict(s.get('meta') or {})
-    m.pop('run', None)
-    s['meta'] = m
-    return hashlib.sha256(json.dumps(s, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
-
-
-def git(args, cwd, check=True):
-    r = subprocess.run(['git'] + args, cwd=cwd, capture_output=True, text=True)
-    if check and r.returncode != 0:
-        raise RuntimeError('git ' + ' '.join(args[:2]) + ' failed: ' + (r.stderr or r.stdout).strip()[-300:])
-    return r
-
-
-def prepare_branch(repo, adir, remote='origin'):
-    """Check out the archive branch into adir (its own git dir; the main working tree is untouched)."""
-    ref = f'refs/remotes/{remote}/{BRANCH}'
-    have_remote = git(['remote', 'get-url', remote], repo, check=False).returncode == 0
-    fetched = False
-    if have_remote:
-        fetched = git(['fetch', '--no-tags', '--depth', '50', remote, f'+refs/heads/{BRANCH}:{ref}'], repo, check=False).returncode == 0
-    if os.path.isdir(os.path.join(adir, '.git')):
-        if fetched:
-            git(['fetch', '-q', '--no-tags', repo, ref], adir)
-            git(['reset', '-q', '--hard', 'FETCH_HEAD'], adir)
-        return remote if have_remote else None
-    os.makedirs(adir, exist_ok=True)
-    git(['init', '-q'], adir)
-    git(['config', 'user.name', 'flood-bot'], adir)
-    git(['config', 'user.email', 'flood-bot@users.noreply.github.com'], adir)
-    if fetched:
-        git(['fetch', '-q', '--no-tags', repo, ref], adir)
-        git(['checkout', '-q', '-B', BRANCH, 'FETCH_HEAD'], adir)
-    else:
-        git(['checkout', '-q', '--orphan', BRANCH], adir, check=False)
-        with open(os.path.join(adir, 'README.md'), 'w', encoding='utf-8') as fh:
-            fh.write('# forecast-archive\n\nCompact snapshots of every forecast published to the site by hourly-forecast.\n'
-                     'Public model outputs only (risk / flags / ETA / state). Read with tools/read_forecast_archive.py on main.\n')
-        git(['add', 'README.md'], adir)
-        git(['commit', '-q', '-m', 'forecast-archive: init [skip ci]'], adir)
-    return remote if have_remote else None
-
-
 def same_content(a, b):
     """Equal published content, ignoring publish time and run metadata (0/1 vs false/true compare equal)."""
     def norm(s):
@@ -204,151 +158,192 @@ def block_path(adir, month):
     return os.path.join(adir, 'blocks', f'{month}.xz')
 
 
-def load_block(adir, month):
-    p = block_path(adir, month)
-    if not os.path.exists(p):
-        return []
-    with open(p, 'rb') as fh:
+def decode_file(path):
+    with open(path, 'rb') as fh:
         return codec.decode_block(fh.read(), ROOT)
 
 
-def all_snapshots(adir):
-    """Every stored snapshot (v2 blocks + any legacy v1 per-snapshot JSON), time ordered."""
-    out = []
-    bdir = os.path.join(adir, 'blocks')
-    if os.path.isdir(bdir):
-        for f in sorted(os.listdir(bdir)):
-            if f.endswith('.xz'):
-                with open(os.path.join(bdir, f), 'rb') as fh:
-                    out += codec.decode_block(fh.read(), ROOT)
-    for dp, _, fs in os.walk(os.path.join(adir, 'snapshots')):
-        for f in fs:
-            if f.endswith('.json'):
-                s = _load(os.path.join(dp, f))
-                if s:
-                    out.append(s)
-    return sorted(out, key=lambda s: s['published_utc'])
-
-
-def migrate_legacy(adir):
-    """Convert legacy v1 per-snapshot JSON files (and .dup markers) into monthly v2 blocks."""
-    sdir = os.path.join(adir, 'snapshots')
-    if not os.path.isdir(sdir):
-        return False
-    legacy = []
-    dups = []
-    for dp, _, fs in os.walk(sdir):
-        for f in fs:
-            p = os.path.join(dp, f)
-            if f.endswith('.json'):
-                s = _load(p)
-                if s:
-                    legacy.append((os.path.relpath(p, adir), s))
-            elif f.endswith('.dup'):
-                d = _load(p)
+def merge_snapshots(*lists):
+    """Union by published time; duplicate-publish times are merged too."""
+    by_t = {}
+    for lst in lists:
+        for s in lst:
+            cur = by_t.get(s['published_utc'])
+            if cur is None:
+                by_t[s['published_utc']] = s
+            else:
+                d = set(cur.get('_dups') or []) | set(s.get('_dups') or [])
                 if d:
-                    dups.append(d)
-    by_path = {rp: s for rp, s in legacy}
-    for d in dups:
-        s = by_path.get(d.get('same_as'))
-        if s is not None:
-            s.setdefault('_dups', []).append(d.get('published_utc'))
-    months = {}
-    for _, s in legacy:
-        months.setdefault(s['published_utc'][:7], []).append(s)
-    for m, snaps in months.items():
-        cur = load_block(adir, m)
-        have = {x['published_utc'] for x in cur}
-        cur += [s for s in snaps if s['published_utc'] not in have]
-        os.makedirs(os.path.dirname(block_path(adir, m)), exist_ok=True)
-        with open(block_path(adir, m), 'wb') as fh:
-            fh.write(codec.encode_block(cur, ROOT))
-    shutil.rmtree(sdir)
-    return True
+                    cur['_dups'] = sorted(d)
+    return sorted(by_t.values(), key=lambda s: s['published_utc'])
 
 
-def squash_branch(adir):
-    """Replace the branch history with one orphan commit holding the current tree.
-    Only the forecast-archive branch is ever rewritten; the push must be a force push."""
-    git(['checkout', '-q', '--orphan', 'archive-squash'], adir)
-    git(['add', '-A'], adir)
-    git(['commit', '-q', '-m', 'forecast-archive: compacted [skip ci]'], adir)
-    git(['branch', '-M', BRANCH], adir)
+# ---------------- GitHub release assets ----------------
+def _token():
+    return os.environ.get('GITHUB_TOKEN') or os.environ.get('GH_TOKEN') or ''
 
 
-def archive(site_dir, adir, repo, push=False, published=None, run=None, squash=False):
+def api(method, url, data=None, headers=None, raw=False, ok=(200, 201, 204)):
+    if url.startswith('/'):
+        url = API + url
+    h = {'Accept': 'application/vnd.github+json', 'User-Agent': 'flood-archive'}
+    tok = _token()
+    if tok:
+        h['Authorization'] = 'Bearer ' + tok
+    body = None
+    if data is not None and not raw:
+        body = json.dumps(data).encode()
+        h['Content-Type'] = 'application/json'
+    elif raw:
+        body = data
+        h['Content-Type'] = 'application/octet-stream'
+    h.update(headers or {})
+    req = urllib.request.Request(url, data=body, method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            b = r.read()
+            return r.status, (json.loads(b) if b and 'json' in (r.headers.get('Content-Type') or '') else b)
+    except urllib.error.HTTPError as e:
+        if e.code in ok:
+            return e.code, None
+        return e.code, None
+
+
+def get_release(create=False):
+    st, rel = api('GET', f'/repos/{REPO_SLUG}/releases/tags/{RELEASE_TAG}')
+    if st == 200 and isinstance(rel, dict):
+        return rel
+    if st != 404 or not create:
+        return None
+    st, rel = api('POST', f'/repos/{REPO_SLUG}/releases', {
+        'tag_name': RELEASE_TAG, 'name': 'Forecast archive',
+        'body': 'Monthly compact blocks (forecast-archive-YYYY-MM.xz) of every forecast published to the site. '
+                'Public model outputs only. Read with tools/read_forecast_archive.py.',
+        'draft': False, 'prerelease': True})
+    if st in (200, 201) and isinstance(rel, dict):
+        return rel
+    # maybe created concurrently
+    st, rel = api('GET', f'/repos/{REPO_SLUG}/releases/tags/{RELEASE_TAG}')
+    return rel if st == 200 and isinstance(rel, dict) else None
+
+
+def list_assets(rel):
+    assets = list(rel.get('assets') or [])
+    page = 2
+    while len(rel.get('assets') or []) >= 100:
+        st, more = api('GET', f'/repos/{REPO_SLUG}/releases/{rel["id"]}/assets?per_page=100&page={page}')
+        if st != 200 or not more:
+            break
+        assets += more
+        if len(more) < 100:
+            break
+        page += 1
+    return assets
+
+
+def download_asset(asset):
+    url = f'/repos/{REPO_SLUG}/releases/assets/{asset["id"]}'
+    h = {'Accept': 'application/octet-stream'}
+    st, b = api('GET', url, headers=h)
+    if st != 200 or not isinstance(b, (bytes, bytearray)):
+        raise RuntimeError(f'asset download failed ({st})')
+    return bytes(b)
+
+
+def asset_name(month):
+    return f'{RELEASE_TAG}-{month}.xz'
+
+
+def fetch_month_from_release(adir, month, create=False):
+    """Download the month block (and any leftover temporary uploads) into adir/blocks. Returns release or None."""
+    rel = get_release(create=create)
+    if rel is None:
+        return None
+    name = asset_name(month)
+    parts = []
+    for a in list_assets(rel):
+        n = a.get('name') or ''
+        if n == name or n.startswith(name + '.new-'):
+            try:
+                parts.append(codec.decode_block(download_asset(a), ROOT))
+            except Exception as e:
+                raise RuntimeError(f'cannot decode asset {n}: {type(e).__name__}')
+    if parts:
+        local = []
+        p = block_path(adir, month)
+        if os.path.exists(p):
+            local = decode_file(p)
+        merged = merge_snapshots(local, *parts)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'wb') as fh:
+            fh.write(codec.encode_block(merged, ROOT))
+    return rel
+
+
+def upload_month(rel, adir, month):
+    """Upload new block under a temp name, then delete the previous asset(s), then rename."""
+    p = block_path(adir, month)
+    with open(p, 'rb') as fh:
+        data = fh.read()
+    name = asset_name(month)
+    tmp = f'{name}.new-{int(time.time())}'
+    up = f'https://uploads.github.com/repos/{REPO_SLUG}/releases/{rel["id"]}/assets?name={tmp}'
+    st, new = api('POST', up, data=data, raw=True)
+    if st not in (200, 201) or not isinstance(new, dict):
+        raise RuntimeError(f'asset upload failed ({st})')
+    for a in list_assets(get_release() or rel):
+        n = a.get('name') or ''
+        if a['id'] != new['id'] and (n == name or n.startswith(name + '.new-')):
+            api('DELETE', f'/repos/{REPO_SLUG}/releases/assets/{a["id"]}')
+    st, _ = api('PATCH', f'/repos/{REPO_SLUG}/releases/assets/{new["id"]}', {'name': name})
+    if st != 200:
+        raise RuntimeError(f'asset rename failed ({st}); kept as {tmp}, reader still finds it')
+
+
+def archive(site_dir, adir, upload=False, published=None, run=None):
     snap, t = build_snapshot(site_dir, published, run)
-    remote = prepare_branch(repo, adir)
-    remote_url = git(['remote', 'get-url', remote], repo).stdout.strip() if remote else None
-    if squash and remote_url:
-        # full history is needed to verify that nothing new landed before a forced rewrite
-        git(['fetch', '-q', '--no-tags', '--unshallow', remote_url, f'+refs/heads/{BRANCH}:refs/remotes/pushed/{BRANCH}'], adir, check=False)
-    base_sha = ''
-    if squash and remote_url:
-        base_sha = git(['rev-parse', '-q', '--verify', f'refs/remotes/pushed/{BRANCH}'], adir, check=False).stdout.strip()
-    migrated = migrate_legacy(adir)
     month = t.strftime('%Y-%m')
-    snaps = load_block(adir, month)
+    rel = None
+    if upload:
+        if not _token():
+            raise RuntimeError('no GITHUB_TOKEN for release upload')
+        rel = fetch_month_from_release(adir, month, create=True)
+        if rel is None:
+            raise RuntimeError('cannot read or create the forecast-archive release')
+    p = block_path(adir, month)
+    snaps = decode_file(p) if os.path.exists(p) else []
     status = 'stored'
-    last = sorted(snaps, key=lambda x: x['published_utc'])[-1] if snaps else None
-    if any(x['published_utc'] == snap['published_utc'] for x in snaps):
+    last = snaps[-1] if snaps else None
+    if any(x['published_utc'] == snap['published_utc'] or snap['published_utc'] in (x.get('_dups') or []) for x in snaps):
         status = 'unchanged'
-    elif last is not None and same_content(last, snap) and last['published_utc'][:7] == month:
+    elif last is not None and same_content(last, snap):
         last.setdefault('_dups', []).append(snap['published_utc'])
         status = 'dup'
     else:
-        if run:
-            snap.setdefault('meta', {})['run'] = run
         snaps.append(snap)
-    if status != 'unchanged' or migrated:
-        os.makedirs(os.path.dirname(block_path(adir, month)), exist_ok=True)
-        with open(block_path(adir, month), 'wb') as fh:
+    if status != 'unchanged':
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'wb') as fh:
             fh.write(codec.encode_block(snaps, ROOT))
-    if squash:
-        squash_branch(adir)
-    else:
-        git(['add', '-A'], adir)
-        if not git(['diff', '--cached', '--name-only'], adir).stdout.strip():
-            return 'unchanged', block_path(adir, month)
-        git(['commit', '-q', '-m', f'archive {snap["published_utc"]} [skip ci]'], adir)
-    rel = os.path.relpath(block_path(adir, month), adir)
-    if push:
-        if not remote_url:
-            raise RuntimeError('no origin remote to push to')
-        ref = f'refs/remotes/pushed/{BRANCH}'
-        for i in range(5):
-            args = ['push', '-q'] + ([f'--force-with-lease=refs/heads/{BRANCH}:{base_sha}'] if squash and base_sha else []) + [remote_url, f'HEAD:refs/heads/{BRANCH}']
-            if git(args, adir, check=False).returncode == 0:
-                return status, rel
-            time.sleep(5 + 3 * i)
-            if squash:
-                # never overwrite snapshots another run pushed: if the remote moved, give up this time
-                continue
-            if git(['fetch', '-q', '--no-tags', remote_url, f'+refs/heads/{BRANCH}:{ref}'], adir, check=False).returncode == 0:
-                if git(['rebase', '-q', ref], adir, check=False).returncode != 0:
-                    git(['rebase', '--abort'], adir, check=False)
-        raise RuntimeError('push to ' + BRANCH + ' failed after 5 attempts')
-    return status, rel
+    if upload and status != 'unchanged':
+        upload_month(rel, adir, month)
+    return status, os.path.relpath(p, adir)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--site-dir', default=os.path.join(ROOT, 'site'))
     ap.add_argument('--archive-dir', default=os.path.join(ROOT, '.forecast_archive'))
-    ap.add_argument('--repo', default=ROOT)
-    ap.add_argument('--push', action='store_true')
+    ap.add_argument('--upload', action='store_true', help='sync the monthly block with the forecast-archive release')
+    ap.add_argument('--push', action='store_true', help=argparse.SUPPRESS)  # old name, same as --upload
     ap.add_argument('--published', default=None, help='override publish time (ISO)')
     ap.add_argument('--strict', action='store_true')
-    ap.add_argument('--squash', action='store_true',
-                    help='rewrite the forecast-archive branch as a single commit and force-push it (needs approval)')
     a = ap.parse_args()
-    if not a.squash and os.environ.get('FORECAST_ARCHIVE_SQUASH', '0') == '1':
-        a.squash = True
     run = {k: os.environ[e] for k, e in (('id', 'GITHUB_RUN_ID'), ('event', 'GITHUB_EVENT_NAME'), ('sha', 'GITHUB_SHA')) if os.environ.get(e)}
     try:
-        status, rel = archive(a.site_dir, a.archive_dir, a.repo, a.push, a.published, run, a.squash)
+        status, rel = archive(a.site_dir, a.archive_dir, a.upload or a.push, a.published, run)
         size = os.path.getsize(os.path.join(a.archive_dir, rel))
-        print(f'forecast archive: {status} {rel} ({size} bytes)' + (' pushed' if a.push else ''))
+        print(f'forecast archive: {status} {rel} ({size} bytes)' + (' uploaded' if (a.upload or a.push) else ''))
     except Exception as e:
         print(f'forecast archive: skipped ({type(e).__name__}: {e})')
         return 1 if a.strict else 0

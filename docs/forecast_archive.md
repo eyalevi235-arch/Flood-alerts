@@ -1,4 +1,4 @@
-# Published-forecast archive (branch `forecast-archive`)
+# Published-forecast archive (GitHub release `forecast-archive`)
 
 Every deploy of the hourly-forecast workflow (schedule, the VM's `workflow_dispatch`, and pushes to main)
 stores a compact snapshot of what is about to be published, so reviews can compute exact lead time per
@@ -25,28 +25,35 @@ with such keys.
 
 ## Where
 
-Separate orphan branch `forecast-archive` (not `main`, not under `site/`), so the Pages artifact and
-the main history are unchanged. Days and times are UTC:
+One GitHub release, tag `forecast-archive` (created by the workflow if missing, marked prerelease), with one
+asset per UTC month: `forecast-archive-YYYY-MM.xz`. Release assets are not part of git history, so the
+repository does not grow with the archive. No archive data is committed to any branch and nothing is
+force-pushed.
 
-```
-snapshots/YYYY/MM/DD/HHMMSSZ.json    one snapshot per published deploy
-snapshots/YYYY/MM/DD/HHMMSSZ.dup     the same content was published again (points to the first copy)
-```
+On every publish the workflow downloads the current month's asset, adds the new snapshot, uploads the new
+block under a temporary name (`forecast-archive-YYYY-MM.xz.new-<time>`), deletes the previous asset only
+after the upload succeeded, and renames the new one. The reader also reads leftover temporary assets, so a
+run that dies in between loses nothing.
 
-Files are plain JSON on purpose: git pack delta compression between consecutive snapshots is about
-3x smaller than storing each snapshot gzipped.
+The archive step uses the workflow's `GITHUB_TOKEN` (the job already has `contents: write`) and is
+`continue-on-error`, so a failure never blocks a deploy.
 
-The archive step is `continue-on-error`, so a failure never blocks a deploy.
+## Size
 
-## Size (measured on the 30 published deploys of 14.12 17:13Z - 15.12 14:31Z, replayed from the Pages artifacts)
+Measured on the 30 published deploys of 14.12 19:13 - 15.12 16:31 (Israel time), replayed from the Pages artifacts:
 
-- 30 snapshots, 21.6 MB as plain JSON, 0.72 MB in the git pack (~24 KB per publish).
-- About 26-45 publishes per day: roughly 0.7-1.1 MB per day, about 20-35 MB per month.
-- Storm days change more values and sit at the upper end.
+- The monthly block with these 30 snapshots (21.3 h) is 94 KB.
+- About 26-45 publishes per day: roughly 2.5-3.5 MB per monthly asset (the fixed arrays are stored once).
+- The previous design (one JSON per publish committed to a branch) was about 0.8 MB per day, about 24 MB per month.
 
-Compaction: git keeps history, so deleting old files does not shrink the repo. If the branch ever
-needs trimming, export months older than e.g. 12 months with `git bundle` / a release asset and
-recreate the branch from a fresh orphan commit. Not automated, and only with approval.
+## Compact format v2
+
+- Each dynamic column is stored as per-segment time series (segment-major); segments are visited in a fixed
+  basin order taken from the repo's segment tables (a storage permutation only).
+- Static arrays (`tp`, `tm`, north/center `sub` and `from_radar`) are stored once per distinct content.
+- `em` is stored as an absolute minute (`t0 + em`), so the hourly clock shift is not a change.
+- Values are exact: p keeps 3 decimals, lead 0.1 h, em minutes. Nothing is quantized or dropped.
+- A deploy whose content equals the previous one is recorded as an extra publish time on that snapshot.
 
 ## Reading
 
@@ -59,32 +66,6 @@ python tools/read_forecast_archive.py --at 2026-12-16T03:00Z --dump snapshot.jso
 ```
 
 `--at T` returns the latest snapshot published at or before T, i.e. what the site showed at T.
-The archive is fetched into `.forecast_archive/` (git-ignored). Times without a zone are UTC unless `--tz` is given.
+The monthly assets are downloaded into `.forecast_archive/blocks/` (git-ignored); `--no-fetch` reads local files only. Times without a zone are UTC unless `--tz` is given.
 
 Tests: `python tools/test_forecast_archive.py`.
-
-## Compact format v2 (size reduction, 15.12.2026)
-
-Snapshots are packed into one lzma block per UTC month, `blocks/YYYY-MM.xz`:
-
-- Each dynamic column is stored as per-segment time series (segment-major), with segments visited in a
-  fixed basin order taken from the repo's segment tables (a storage permutation only).
-- Static arrays (`tp`, `tm`, north/center `sub` and `from_radar`) are stored once per distinct content.
-- `em` is stored as an absolute minute (`t0 + em`), so the hourly clock shift is not a change.
-- Values are exact: p keeps 3 decimals, lead 0.1 h, em minutes. Nothing is quantized or dropped.
-- A deploy whose content equals the previous one is recorded as an extra publish time on that snapshot.
-- Legacy v1 per-snapshot JSON files are converted into blocks automatically on the next archive run.
-
-Measured on the same 30 published deploys (14.12 19:13 - 15.12 16:31 Israel time):
-
-| storage | size for 21.3 h | per day | per month |
-|---|---|---|---|
-| v1, one JSON per publish (git pack) | 0.72 MB | ~0.8 MB | ~24 MB |
-| v2 block, branch history squashed to one commit | 0.12 MB | ~0.14 MB | ~4 MB |
-| v2 block, normal commits (block rewritten every publish) | 1.8 MB | ~2 MB | worse than v1 |
-
-So v2 is about 6x smaller than v1, but only if the `forecast-archive` branch history is squashed.
-Without squashing, rewriting the compressed block on every publish makes history grow faster than v1.
-Squashing means a force-push of the `forecast-archive` branch only (never main). It is implemented
-(`--squash` / `FORECAST_ARCHIVE_SQUASH=1`, force-with-lease) but NOT enabled in the workflow, and the
-squash push path has not yet been verified end to end. It needs the owner's approval first.
