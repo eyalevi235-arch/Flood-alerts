@@ -18,6 +18,8 @@ Times without a zone are UTC unless --tz is given.
 from __future__ import annotations
 
 import argparse, csv, json, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import forecast_archive_codec as codec
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -58,44 +60,77 @@ def parse_time(s, tz='UTC'):
     return t.astimezone(timezone.utc)
 
 
+def _stamp_str(s):
+    return datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+
+
 def _stamp(path):
-    """UTC time from snapshots/YYYY/MM/DD/HHMMSSZ[-k].(json|dup)."""
+    """UTC time from legacy snapshots/YYYY/MM/DD/HHMMSSZ[-k].(json|dup)."""
     parts = path.replace(os.sep, '/').split('/')
     y, m, d = parts[-4:-1]
     hh = os.path.basename(path).split('.')[0].split('-')[0].rstrip('Z')
     return datetime(int(y), int(m), int(d), int(hh[0:2]), int(hh[2:4]), int(hh[4:6]), tzinfo=timezone.utc)
 
 
-def entries(adir):
-    """All published deploys in time order: dict(t, path, dup_of)."""
+def load_all(adir):
+    """All snapshots (v2 monthly blocks, plus legacy v1 JSON files), time ordered. Each carries its source label."""
     out = []
+    bdir = os.path.join(adir, 'blocks')
+    if os.path.isdir(bdir):
+        for f in sorted(os.listdir(bdir)):
+            if f.endswith('.xz'):
+                with open(os.path.join(bdir, f), 'rb') as fh:
+                    for s in codec.decode_block(fh.read(), ROOT):
+                        s['_src'] = 'blocks/' + f
+                        out.append(s)
+    legacy = {}
     for dp, _, fs in os.walk(os.path.join(adir, 'snapshots')):
         for f in fs:
-            if f.endswith('.json') or f.endswith('.dup'):
+            if f.endswith('.json'):
                 p = os.path.join(dp, f)
-                dup = None
-                if f.endswith('.dup'):
-                    try:
-                        with open(p, encoding='utf-8') as fh:
-                            dup = json.load(fh).get('same_as')
-                    except Exception:
-                        dup = None
-                out.append({'t': _stamp(p), 'path': os.path.relpath(p, adir), 'dup_of': dup})
+                try:
+                    with open(p, encoding='utf-8') as fh:
+                        s = json.load(fh)
+                except Exception:
+                    continue
+                s['_src'] = os.path.relpath(p, adir)
+                legacy[s['_src']] = s
+                out.append(s)
+    for dp, _, fs in os.walk(os.path.join(adir, 'snapshots')):
+        for f in fs:
+            if f.endswith('.dup'):
+                try:
+                    with open(os.path.join(dp, f), encoding='utf-8') as fh:
+                        d = json.load(fh)
+                except Exception:
+                    continue
+                s = legacy.get(d.get('same_as'))
+                if s is not None:
+                    s.setdefault('_dups', []).append(d.get('published_utc'))
+    return sorted(out, key=lambda s: s['published_utc'])
+
+
+def entries(adir, snaps=None):
+    """All published deploys in time order: dict(t, path, dup_of, snap)."""
+    snaps = load_all(adir) if snaps is None else snaps
+    out = []
+    for s in snaps:
+        out.append({'t': _stamp_str(s['published_utc']), 'path': s['_src'], 'dup_of': None, 'snap': s})
+        for d in s.get('_dups') or []:
+            out.append({'t': _stamp_str(d), 'path': s['_src'], 'dup_of': s['published_utc'], 'snap': s})
     return sorted(out, key=lambda e: (e['t'], e['path']))
 
 
-def at(adir, t):
-    es = entries(adir)
+def at(adir, t, snaps=None):
     chosen = None
-    for e in es:
+    for e in entries(adir, snaps):
         if e['t'] <= t:
             chosen = e
         else:
             break
     if chosen is None:
         return None, None
-    path = chosen['dup_of'] or chosen['path']
-    return chosen, json.load(open(os.path.join(adir, path), encoding='utf-8'))
+    return chosen, chosen['snap']
 
 
 def _i(arr, i):
@@ -150,7 +185,7 @@ def main():
         for e in entries(adir):
             if since and e['t'] < since or until and e['t'] > until:
                 continue
-            snap = json.load(open(os.path.join(adir, e['dup_of'] or e['path']), encoding='utf-8'))
+            snap = e['snap']
             v = segment_view(snap, a.region, a.segment)
             rows.append({'published_utc': e['t'].strftime('%Y-%m-%dT%H:%M:%SZ'), 'p': v.get('p'), 'lead': v.get('lead'),
                          'em': v.get('em'), 'from_radar': v.get('from_radar'), 'radar_flag': v.get('radar_flag'),

@@ -28,7 +28,9 @@ Always exits 0 unless --strict: archiving must never fail a deploy.
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, os, re, subprocess, sys, time
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import forecast_archive_codec as codec
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -187,59 +189,146 @@ def prepare_branch(repo, adir, remote='origin'):
     return remote if have_remote else None
 
 
-def snapshot_files(adir):
+def same_content(a, b):
+    """Equal published content, ignoring publish time and run metadata (0/1 vs false/true compare equal)."""
+    def norm(s):
+        c = {k: v for k, v in s.items() if k not in ('published_utc', '_dups', '_src')}
+        m = dict(c.get('meta') or {})
+        m.pop('run', None)
+        c['meta'] = m
+        return c
+    return norm(a) == norm(b)
+
+
+def block_path(adir, month):
+    return os.path.join(adir, 'blocks', f'{month}.xz')
+
+
+def load_block(adir, month):
+    p = block_path(adir, month)
+    if not os.path.exists(p):
+        return []
+    with open(p, 'rb') as fh:
+        return codec.decode_block(fh.read(), ROOT)
+
+
+def all_snapshots(adir):
+    """Every stored snapshot (v2 blocks + any legacy v1 per-snapshot JSON), time ordered."""
     out = []
+    bdir = os.path.join(adir, 'blocks')
+    if os.path.isdir(bdir):
+        for f in sorted(os.listdir(bdir)):
+            if f.endswith('.xz'):
+                with open(os.path.join(bdir, f), 'rb') as fh:
+                    out += codec.decode_block(fh.read(), ROOT)
     for dp, _, fs in os.walk(os.path.join(adir, 'snapshots')):
         for f in fs:
             if f.endswith('.json'):
-                out.append(os.path.join(dp, f))
-    return sorted(out)
+                s = _load(os.path.join(dp, f))
+                if s:
+                    out.append(s)
+    return sorted(out, key=lambda s: s['published_utc'])
 
 
-def archive(site_dir, adir, repo, push=False, published=None, run=None):
+def migrate_legacy(adir):
+    """Convert legacy v1 per-snapshot JSON files (and .dup markers) into monthly v2 blocks."""
+    sdir = os.path.join(adir, 'snapshots')
+    if not os.path.isdir(sdir):
+        return False
+    legacy = []
+    dups = []
+    for dp, _, fs in os.walk(sdir):
+        for f in fs:
+            p = os.path.join(dp, f)
+            if f.endswith('.json'):
+                s = _load(p)
+                if s:
+                    legacy.append((os.path.relpath(p, adir), s))
+            elif f.endswith('.dup'):
+                d = _load(p)
+                if d:
+                    dups.append(d)
+    by_path = {rp: s for rp, s in legacy}
+    for d in dups:
+        s = by_path.get(d.get('same_as'))
+        if s is not None:
+            s.setdefault('_dups', []).append(d.get('published_utc'))
+    months = {}
+    for _, s in legacy:
+        months.setdefault(s['published_utc'][:7], []).append(s)
+    for m, snaps in months.items():
+        cur = load_block(adir, m)
+        have = {x['published_utc'] for x in cur}
+        cur += [s for s in snaps if s['published_utc'] not in have]
+        os.makedirs(os.path.dirname(block_path(adir, m)), exist_ok=True)
+        with open(block_path(adir, m), 'wb') as fh:
+            fh.write(codec.encode_block(cur, ROOT))
+    shutil.rmtree(sdir)
+    return True
+
+
+def squash_branch(adir):
+    """Replace the branch history with one orphan commit holding the current tree.
+    Only the forecast-archive branch is ever rewritten; the push must be a force push."""
+    git(['checkout', '-q', '--orphan', 'archive-squash'], adir)
+    git(['add', '-A'], adir)
+    git(['commit', '-q', '-m', 'forecast-archive: compacted [skip ci]'], adir)
+    git(['branch', '-M', BRANCH], adir)
+
+
+def archive(site_dir, adir, repo, push=False, published=None, run=None, squash=False):
     snap, t = build_snapshot(site_dir, published, run)
     remote = prepare_branch(repo, adir)
     remote_url = git(['remote', 'get-url', remote], repo).stdout.strip() if remote else None
-    rel_dir = os.path.join('snapshots', t.strftime('%Y/%m/%d'))
-    os.makedirs(os.path.join(adir, rel_dir), exist_ok=True)
-    name = t.strftime('%H%M%SZ')
-    rel = os.path.join(rel_dir, name + '.json')
-    k = 1
-    while os.path.exists(os.path.join(adir, rel)) or os.path.exists(os.path.join(adir, rel[:-5] + '.dup')):
-        rel = os.path.join(rel_dir, f'{name}-{k}.json')
-        k += 1
-    h = content_hash(snap)
-    prev = snapshot_files(adir)
-    dup_of = None
-    if prev:
-        last = _load(prev[-1]) or {}
-        if content_hash(last) == h:
-            dup_of = os.path.relpath(prev[-1], adir)
-    if dup_of:
-        rel = rel[:-5] + '.dup'
-        with open(os.path.join(adir, rel), 'w', encoding='utf-8') as fh:
-            fh.write(json.dumps({'published_utc': snap['published_utc'], 'same_as': dup_of, 'run': run or {}}, separators=(',', ':')) + '\n')
+    if squash and remote_url:
+        # full history is needed to verify that nothing new landed before a forced rewrite
+        git(['fetch', '-q', '--no-tags', '--unshallow', remote_url, f'+refs/heads/{BRANCH}:refs/remotes/pushed/{BRANCH}'], adir, check=False)
+    base_sha = ''
+    if squash and remote_url:
+        base_sha = git(['rev-parse', '-q', '--verify', f'refs/remotes/pushed/{BRANCH}'], adir, check=False).stdout.strip()
+    migrated = migrate_legacy(adir)
+    month = t.strftime('%Y-%m')
+    snaps = load_block(adir, month)
+    status = 'stored'
+    last = sorted(snaps, key=lambda x: x['published_utc'])[-1] if snaps else None
+    if any(x['published_utc'] == snap['published_utc'] for x in snaps):
+        status = 'unchanged'
+    elif last is not None and same_content(last, snap) and last['published_utc'][:7] == month:
+        last.setdefault('_dups', []).append(snap['published_utc'])
+        status = 'dup'
     else:
-        with open(os.path.join(adir, rel), 'w', encoding='utf-8') as fh:
-            json.dump(snap, fh, separators=(',', ':'), ensure_ascii=False)
-    git(['add', '--', rel], adir)
-    if not git(['diff', '--cached', '--name-only'], adir).stdout.strip():
-        return 'unchanged', rel
-    git(['commit', '-q', '-m', f'archive {snap["published_utc"]} [skip ci]'], adir)
+        if run:
+            snap.setdefault('meta', {})['run'] = run
+        snaps.append(snap)
+    if status != 'unchanged' or migrated:
+        os.makedirs(os.path.dirname(block_path(adir, month)), exist_ok=True)
+        with open(block_path(adir, month), 'wb') as fh:
+            fh.write(codec.encode_block(snaps, ROOT))
+    if squash:
+        squash_branch(adir)
+    else:
+        git(['add', '-A'], adir)
+        if not git(['diff', '--cached', '--name-only'], adir).stdout.strip():
+            return 'unchanged', block_path(adir, month)
+        git(['commit', '-q', '-m', f'archive {snap["published_utc"]} [skip ci]'], adir)
+    rel = os.path.relpath(block_path(adir, month), adir)
     if push:
         if not remote_url:
             raise RuntimeError('no origin remote to push to')
         ref = f'refs/remotes/pushed/{BRANCH}'
         for i in range(5):
-            if git(['push', '-q', remote_url, f'HEAD:refs/heads/{BRANCH}'], adir, check=False).returncode == 0:
-                return ('dup' if dup_of else 'stored'), rel
+            args = ['push', '-q'] + ([f'--force-with-lease=refs/heads/{BRANCH}:{base_sha}'] if squash and base_sha else []) + [remote_url, f'HEAD:refs/heads/{BRANCH}']
+            if git(args, adir, check=False).returncode == 0:
+                return status, rel
             time.sleep(5 + 3 * i)
-            # someone else pushed meanwhile: replay our commit on top of the remote branch
+            if squash:
+                # never overwrite snapshots another run pushed: if the remote moved, give up this time
+                continue
             if git(['fetch', '-q', '--no-tags', remote_url, f'+refs/heads/{BRANCH}:{ref}'], adir, check=False).returncode == 0:
                 if git(['rebase', '-q', ref], adir, check=False).returncode != 0:
                     git(['rebase', '--abort'], adir, check=False)
         raise RuntimeError('push to ' + BRANCH + ' failed after 5 attempts')
-    return ('dup' if dup_of else 'stored'), rel
+    return status, rel
 
 
 def main():
@@ -250,10 +339,14 @@ def main():
     ap.add_argument('--push', action='store_true')
     ap.add_argument('--published', default=None, help='override publish time (ISO)')
     ap.add_argument('--strict', action='store_true')
+    ap.add_argument('--squash', action='store_true',
+                    help='rewrite the forecast-archive branch as a single commit and force-push it (needs approval)')
     a = ap.parse_args()
+    if not a.squash and os.environ.get('FORECAST_ARCHIVE_SQUASH', '0') == '1':
+        a.squash = True
     run = {k: os.environ[e] for k, e in (('id', 'GITHUB_RUN_ID'), ('event', 'GITHUB_EVENT_NAME'), ('sha', 'GITHUB_SHA')) if os.environ.get(e)}
     try:
-        status, rel = archive(a.site_dir, a.archive_dir, a.repo, a.push, a.published, run)
+        status, rel = archive(a.site_dir, a.archive_dir, a.repo, a.push, a.published, run, a.squash)
         size = os.path.getsize(os.path.join(a.archive_dir, rel))
         print(f'forecast archive: {status} {rel} ({size} bytes)' + (' pushed' if a.push else ''))
     except Exception as e:

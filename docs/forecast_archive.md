@@ -62,3 +62,29 @@ python tools/read_forecast_archive.py --at 2026-12-16T03:00Z --dump snapshot.jso
 The archive is fetched into `.forecast_archive/` (git-ignored). Times without a zone are UTC unless `--tz` is given.
 
 Tests: `python tools/test_forecast_archive.py`.
+
+## Compact format v2 (size reduction, 15.12.2026)
+
+Snapshots are packed into one lzma block per UTC month, `blocks/YYYY-MM.xz`:
+
+- Each dynamic column is stored as per-segment time series (segment-major), with segments visited in a
+  fixed basin order taken from the repo's segment tables (a storage permutation only).
+- Static arrays (`tp`, `tm`, north/center `sub` and `from_radar`) are stored once per distinct content.
+- `em` is stored as an absolute minute (`t0 + em`), so the hourly clock shift is not a change.
+- Values are exact: p keeps 3 decimals, lead 0.1 h, em minutes. Nothing is quantized or dropped.
+- A deploy whose content equals the previous one is recorded as an extra publish time on that snapshot.
+- Legacy v1 per-snapshot JSON files are converted into blocks automatically on the next archive run.
+
+Measured on the same 30 published deploys (14.12 19:13 - 15.12 16:31 Israel time):
+
+| storage | size for 21.3 h | per day | per month |
+|---|---|---|---|
+| v1, one JSON per publish (git pack) | 0.72 MB | ~0.8 MB | ~24 MB |
+| v2 block, branch history squashed to one commit | 0.12 MB | ~0.14 MB | ~4 MB |
+| v2 block, normal commits (block rewritten every publish) | 1.8 MB | ~2 MB | worse than v1 |
+
+So v2 is about 6x smaller than v1, but only if the `forecast-archive` branch history is squashed.
+Without squashing, rewriting the compressed block on every publish makes history grow faster than v1.
+Squashing means a force-push of the `forecast-archive` branch only (never main). It is implemented
+(`--squash` / `FORECAST_ARCHIVE_SQUASH=1`, force-with-lease) but NOT enabled in the workflow, and the
+squash push path has not yet been verified end to end. It needs the owner's approval first.
