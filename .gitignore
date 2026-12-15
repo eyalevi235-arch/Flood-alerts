@@ -28,3 +28,6 @@ tmp/
 # VM radar output fetched by the hourly job (probabilities only); never committed. Raw radar grids must never be in the repo.
 .radar_live/
 radar_rain_grid*
+
+# Local checkout of the published-forecast archive branch (tools/read_forecast_archive.py).
+.forecast_archive/
