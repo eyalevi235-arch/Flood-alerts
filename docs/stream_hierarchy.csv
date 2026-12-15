@@ -122,7 +122,7 @@ stream,parent,basin,source_url,confidence,region,anchor_lon,anchor_lat,segments,
 נחל יושיביה,נחל שלחים,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039910,low,desert,34.5945,31.4575,1,Wikidata (נחל שלחים) differs from the old label (נחל חנון)
 נחל זדים,נחל שקמה,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12040188,medium,desert,34.6605,31.5441,1,
 נחל סד,נחל שקמה,נחל שקמה / הים התיכון,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%A1%D7%93,high,desert,34.7407,31.4772,1,
-ואדי טור אלהרים,ואדי אל-עג'לה,נחל שקמה / הים התיכון,https://www.openstreetmap.org/#map=14/31.4613/34.9546,low,desert,34.9546,31.4613,1,no Wikidata mouth; parent from the drawn channel network (OSM names)
+ואדי טור אל־הרים,ואדי אל-עג'לה,נחל שקמה / הים התיכון,https://www.openstreetmap.org/#map=14/31.4613/34.9546,low,desert,34.9546,31.4613,1,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל בוטה,נחל דורות,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039709,medium,desert,34.6919,31.4835,1,Wikidata (נחל דורות) differs from the old label (נחל רוחמה)
 נחל חצב,נחל שקמה,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039726,medium,desert,34.6758,31.5504,1,
 נחל מאחז,נחל אדוריים,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039955,medium,desert,34.7645,31.5347,1,
@@ -140,7 +140,7 @@ stream,parent,basin,source_url,confidence,region,anchor_lon,anchor_lat,segments,
 נחל זימרי,נחל פרת,נהר הירדן / ים המלח,https://www.openstreetmap.org/#map=14/31.8344/35.2849,low,desert,35.2849,31.8344,3,no Wikidata mouth; parent from the drawn channel network (OSM names)
 ואדי אבו לטיה,ואדי א-רודיידה,נהר הירדן / ים המלח,https://www.openstreetmap.org/#map=14/31.8409/35.2695,low,desert,35.2695,31.8409,1,no Wikidata mouth; parent from the drawn channel network (OSM names)
 ואדי א-נטוף,נחל מכמש,נהר הירדן / ים המלח,https://he.wikipedia.org/wiki/%D7%95%D7%90%D7%93%D7%99_%D7%90-%D7%A0%D7%98%D7%95%D7%A3,high,desert,35.2573,31.872,1,
-ואדי אנטוף,ואדי א-נטוף,נהר הירדן / ים המלח,https://www.openstreetmap.org/#map=14/31.8701/35.2528,low,desert,35.2528,31.8701,1,no Wikidata mouth; parent from the drawn channel network (OSM names)
+ואדי א־נטוף,ואדי א-נטוף,נהר הירדן / ים המלח,https://www.openstreetmap.org/#map=14/31.8701/35.2528,low,desert,35.2528,31.8701,1,no Wikidata mouth; parent from the drawn channel network (OSM names)
 ואדי אום דרג',נחל זימרי,נהר הירדן / ים המלח,https://www.openstreetmap.org/#map=14/31.8300/35.2715,low,desert,35.2715,31.83,2,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל אדמון,ים המלח,נחל אדמון / ים המלח,https://www.wikidata.org/wiki/Q35489991,medium,desert,35.3583,31.015,5,UNCERTAIN: Wikidata (ים המלח) differs from the old label (נחל ריחן)
 נחל אוג,ים המלח,נחל אוג / ים המלח,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%90%D7%95%D7%92,high,desert,35.3997,31.7749,19,
@@ -291,7 +291,7 @@ stream,parent,basin,source_url,confidence,region,anchor_lon,anchor_lat,segments,
 ואדי אל וער,נחל חבר,נחל חבר / ים המלח,https://www.openstreetmap.org/#map=14/31.4656/35.2863,low,desert,35.2863,31.4656,10,no Wikidata mouth; parent from the drawn channel network (OSM names)
 ואדי אום אל-חטב,נחל חבר,נחל חבר / ים המלח,https://www.openstreetmap.org/#map=14/31.4502/35.3043,low,desert,35.3043,31.4502,13,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל חולד,נחל חבר,נחל חבר / ים המלח,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%97%D7%95%D7%9C%D7%93,low,desert,35.3539,31.4175,4,no Wikidata mouth; parent from the drawn channel network (OSM names)
-ואדי אלקוניטרה,ואדי אל וער,נחל חבר / ים המלח,https://www.openstreetmap.org/#map=14/31.4576/35.2041,low,desert,35.2041,31.4576,2,no Wikidata mouth; parent from the drawn channel network (OSM names)
+ואדי אל־קוניטרה,ואדי אל וער,נחל חבר / ים המלח,https://www.openstreetmap.org/#map=14/31.4576/35.2041,low,desert,35.2041,31.4576,2,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל חצצון,ים המלח,נחל חצצון / ים המלח,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%97%D7%A6%D7%A6%D7%95%D7%9F,high,desert,35.3781,31.5635,14,
 ואדי א-דבבה,נחל חצצון,נחל חצצון / ים המלח,https://www.wikidata.org/wiki/Q113131443,medium,desert,35.3277,31.5444,5,
 נחל טור,ים המלח,נחל טור / ים המלח,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%98%D7%95%D7%A8,high,desert,35.3912,31.5987,1,
@@ -306,7 +306,7 @@ stream,parent,basin,source_url,confidence,region,anchor_lon,anchor_lat,segments,
 ואדי אל-ערוב,נחל ערוגות,נחל ערוגות / ים המלח,https://www.openstreetmap.org/#map=14/31.6208/35.2000,low,desert,35.2,31.6208,10,no Wikidata mouth; parent from the drawn channel network (OSM names)
 ואדי סיעיר,ואדי אל-ערוב,נחל ערוגות / ים המלח,https://www.openstreetmap.org/#map=14/31.6098/35.1915,low,desert,35.1915,31.6098,5,no Wikidata mouth; parent from the drawn channel network (OSM names)
 ואדי א-רים,נחל ערוגות,נחל ערוגות / ים המלח,https://www.openstreetmap.org/#map=14/31.5511/35.2091,low,desert,35.2091,31.5511,1,no Wikidata mouth; parent from the drawn channel network (OSM names)
-ואדי ארעי,נחל ערוגות,נחל ערוגות / ים המלח,https://www.openstreetmap.org/#map=14/31.6314/35.1958,low,desert,35.1958,31.6314,2,no Wikidata mouth; parent from the drawn channel network (OSM names)
+ואדי א־רעי,נחל ערוגות,נחל ערוגות / ים המלח,https://www.openstreetmap.org/#map=14/31.6314/35.1958,low,desert,35.1958,31.6314,2,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל אבישי,נחל ערוגות,נחל ערוגות / ים המלח,https://www.wikidata.org/wiki/Q12039664,medium,desert,35.3659,31.456,1,
 נחל צאלים,ים המלח,נחל צאלים / ים המלח,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%A6%D7%90%D7%9C%D7%99%D7%9D,high,desert,35.3538,31.3494,23,
 נחל שפן,נחל צאלים,נחל צאלים / ים המלח,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%A9%D7%A4%D7%9F,high,desert,35.2823,31.339,8,
@@ -541,17 +541,17 @@ stream,parent,basin,source_url,confidence,region,anchor_lon,anchor_lat,segments,
 נחל גדור,נחל האלה,נחל לכיש / הים התיכון,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%92%D7%93%D7%95%D7%A8,high,north,35.0035,31.666,7,
 נחל יואב,נחל לכיש,נחל לכיש / הים התיכון,https://www.wikidata.org/wiki/Q12039904,medium,north,34.7189,31.666,6,
 נחל נציב,נחל גוברין,נחל לכיש / הים התיכון,https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%AA%D7%9C%D7%9D,low,north,34.9737,31.5837,8,no Wikidata mouth; parent from the drawn channel network (OSM names)
-ואדי ארושרש,נחל האלה,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.6379/35.0093,low,north,35.0093,31.6379,6,no Wikidata mouth; parent from the drawn channel network (OSM names)
+ואדי א־רושרש,נחל האלה,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.6379/35.0093,low,north,35.0093,31.6379,6,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל סנסן,נחל האלה,נחל לכיש / הים התיכון,https://www.wikidata.org/wiki/Q7218290,low,north,34.9928,31.6817,5,Wikidata (נחל האלה) differs from the old label (נחל עציונה)
 נחל דגנים,נחל לכיש,נחל לכיש / הים התיכון,https://www.wikidata.org/wiki/Q35491048,medium,north,34.7052,31.7009,3,
 נחל חכליל,נחל האלה,נחל לכיש / הים התיכון,https://www.wikidata.org/wiki/Q12039727,medium,north,34.9313,31.6662,3,
 נחל קומם,נחל לכיש,נחל לכיש / הים התיכון,https://www.wikidata.org/wiki/Q12039945,medium,north,34.7251,31.6753,2,
 ואדי א-נזזת,נחל גוברין,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.5470/35.0154,low,north,35.0154,31.547,5,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל שלוה,נחל נועם,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.5905/34.7807,low,north,34.7807,31.5905,2,no Wikidata mouth; parent from the drawn channel network (OSM names)
-ואדי אל מוזייריעה,ואדי ארושרש,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.6342/35.0309,low,north,35.0309,31.6342,4,no Wikidata mouth; parent from the drawn channel network (OSM names)
+ואדי אל מוזייריעה,ואדי א־רושרש,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.6342/35.0309,low,north,35.0309,31.6342,4,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל דיכרין,נחל גוברין,נחל לכיש / הים התיכון,https://www.wikidata.org/wiki/Q12039797,medium,north,34.8013,31.6513,1,
 נחל עזרר,נחל גוברין,נחל לכיש / הים התיכון,https://www.wikidata.org/wiki/Q12040179,medium,north,34.8011,31.6389,1,
-ואדי אשיח יוסוף,נחל האלה,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.6338/35.0080,low,north,35.008,31.6338,4,no Wikidata mouth; parent from the drawn channel network (OSM names)
+ואדי א־שיח יוסוף,נחל האלה,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.6338/35.0080,low,north,35.008,31.6338,4,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל משואות,נחל גדור,נחל לכיש / הים התיכון,https://www.openstreetmap.org/#map=14/31.6601/35.0628,low,north,35.0628,31.6601,2,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל גרס,נחל סנסן,נחל לכיש / הים התיכון,https://www.wikidata.org/wiki/Q12039843,medium,north,35.0508,31.6991,1,
 ואדי פוכין,נחל עציונה,נחל לכיש / הים התיכון,https://he.wikipedia.org/wiki/%D7%95%D7%90%D7%93%D7%99_%D7%A4%D7%95%D7%9B%D7%99%D7%9F,high,north,35.0742,31.6803,1,
@@ -614,7 +614,7 @@ stream,parent,basin,source_url,confidence,region,anchor_lon,anchor_lat,segments,
 נחל משלים,נחל הוגה,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039974,medium,north,34.6371,31.4971,1,Wikidata (נחל הוגה) differs from the old label (נחל דורות)
 נחל מקורות,נחל שקמה,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039981,medium,north,34.5688,31.5538,1,
 נחל נירעם,נחל שקמה,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12040045,medium,north,34.6121,31.5454,1,
-ואדי טור אלהרים,ואדי אל-עג'לה,נחל שקמה / הים התיכון,https://www.openstreetmap.org/#map=14/31.4689/34.9424,low,north,34.9424,31.4689,1,no Wikidata mouth; parent from the drawn channel network (OSM names)
+ואדי טור אל־הרים,ואדי אל-עג'לה,נחל שקמה / הים התיכון,https://www.openstreetmap.org/#map=14/31.4689/34.9424,low,north,34.9424,31.4689,1,no Wikidata mouth; parent from the drawn channel network (OSM names)
 נחל חצב,נחל שקמה,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039726,medium,north,34.6751,31.5504,1,
 נחל מאחז,נחל אדוריים,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039955,medium,north,34.762,31.5395,1,
 נחל דב,נחל דורות,נחל שקמה / הים התיכון,https://www.wikidata.org/wiki/Q12039800,medium,north,34.6466,31.5153,1,Wikidata (נחל דורות) differs from the old label (נחל הוגה)

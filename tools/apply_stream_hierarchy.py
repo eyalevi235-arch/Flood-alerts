@@ -19,7 +19,7 @@ import argparse, collections, csv, json, math, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = (('desert', 'site/data/channel_segments.geojson'),
          ('north', 'site/data/channel_segments_nondesert.geojson'))
-NIQ = re.compile('[\u0591-\u05C7]')
+NIQ = re.compile('[\u0591-\u05BD\u05BF-\u05C7]')  # niqqud/cantillation; keeps the maqaf (\u05BE)
 GROUP_KM = 4.0
 
 
