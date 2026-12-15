@@ -1,0 +1,8 @@
+region,old_name,new_name,min_area,max_area,near_lon,near_lat,radius_km,reason,source_url
+north,נחל גמליאל,נחל שורק,470,,34.775,31.865,8,"Main channel of Nahal Sorek (470-614 km2) was labeled Gamliel. Gamliel is the lower course of Nahal Ekron, a Sorek tributary; the Sorek reaches the sea.",https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%A2%D7%A7%D7%A8%D7%95%D7%9F
+desert,נחל תמר,נחל צין,2500,,35.34,30.99,6,"Main channel of Nahal Zin (about 2,597 km2) was labeled Tamar. Nahal Tamar is a 15 km tributary; the Zin continues to the Dead Sea.",https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%A6%D7%99%D7%9F
+north,נחל שעל,נחל כזיב,120,,35.103,33.048,4,"Last reach of Nahal Kziv (about 125-152 km2) before the sea at Achziv was labeled Shaal. Kziv is the largest stream of the Western Galilee and reaches the sea.",https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%9B%D7%96%D7%99%D7%91
+north,ואדי קאנה,נחל קנה,0,,,,,"Arabic name of the same stream (Wadi Qana = Nahal Kana), shown as a tributary of itself.",https://he.wikipedia.org/wiki/%D7%A0%D7%97%D7%9C_%D7%A7%D7%A0%D7%94
+desert,נחל חרשה,נחל חורשה,0,,,,,"Spelling variant of the same stream; one spelling (Wikidata label).",https://www.wikidata.org/wiki/Q35493009
+north,נחל רחמה,נחל רוחמה,0,,,,,"Spelling variant of the same stream; one spelling (Wikidata label).",https://www.wikidata.org/wiki/Q12040104
+desert,נחל בכרה,נחל ביכרה,0,,,,,"Spelling variant of the same stream; one spelling (Wikidata label).",https://www.wikidata.org/wiki/Q12039701

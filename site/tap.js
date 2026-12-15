@@ -142,10 +142,12 @@ function ensureTapExtras(data) {
   return Promise.all(jobs).then(function () { return data; });
 }
 // Stream title on every tap: "נחל X (יובל של Y)" or just the name.
-// Y comes from flows_into when it is a named stream (not the sea / Dead Sea / Kinneret),
-// otherwise from walking the downstream chain (coords are upstream -> downstream) to the
-// first segment with a different name. Data files are not changed. Unnamed segments use
-// "ערוץ ללא שם", plus a parent when one is found. Perennial/ephemeral stays out of the name.
+// Y is flows_into, which holds the true direct parent from docs/stream_hierarchy.csv
+// (tools/apply_stream_hierarchy.py). A main stream whose flows_into is the sea, the Dead Sea,
+// the Kinneret or another terminal basin gets no parent. Only when flows_into is empty do we
+// walk the downstream chain (coords are upstream -> downstream) to the first segment with a
+// different name. Unnamed segments use "ערוץ ללא שם", plus a parent when one is found.
+// Perennial/ephemeral stays out of the name.
 function bareStream(value) {
   return String(value || '').replace(/^נחל\s+/, '').replace(/^נהר\s+/, '').trim();
 }
@@ -160,7 +162,8 @@ function placeName(value) {
 function isTerminalWater(value) {
   var t = bareStream(value);
   if (!t) return true;
-  return /^(ה)?ים(\s|$)/.test(t) || /ים המלח|ים סוף|ים התיכון/.test(t) || /^מפרץ/.test(t) || /^(ה)?כנרת$/.test(t);
+  return /^(ה)?ים(\s|$)/.test(t) || /ים המלח|ים סוף|ים התיכון/.test(t) || /^מפרץ/.test(t) || /^(ה)?כנרת$/.test(t) ||
+    /^(מלחת|ערבת|בקעת|קע|ביצת|בריכות)\s/.test(t) || /^סיני$/.test(t);
 }
 function parentLabel(value) {
   var s = bareStream(value).replace(/[\u0000-\u001f<>]/g, '');
@@ -189,6 +192,8 @@ function parentStream(line, data) {
   var my = bareStream(lineName(line));
   var explicit = String((line && line.flowsInto) || '').trim();
   if (explicit && !isTerminalWater(explicit) && bareStream(explicit) !== my) return explicit;
+  // A named stream with an explicit terminal (or self) flows_into is a main stream: no parent.
+  if (explicit && my) return '';
   if (!data || !line || !line.coords || line.coords.length < 2) return '';
   var idx = downIndex(data, line.region === 'north' ? 'north' : 'desert');
   var seen = {}, k = line, n = 0;
