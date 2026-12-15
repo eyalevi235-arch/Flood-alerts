@@ -196,6 +196,11 @@ body.hid-legal .ui-chip-legend{right:40px}
 /* flow_marker.js: CSS-only wave along flowing segments (no per-frame JS) */
 @keyframes flood-flow-wave{to{stroke-dashoffset:-40px}}
 .leaflet-pane .flood-flow-wave,.leaflet-pane .flood-flow-wave-static{stroke-dasharray:16 24;stroke-linecap:butt;pointer-events:none}
+/* flow_marker.js: forecast-only hot segment (arrival later than 3 h) - static pale dots, no moving wave */
+.leaflet-pane .flood-flow-later{stroke-dasharray:1.5 7;stroke-linecap:round;pointer-events:none}
+.legend .sw-wave,.legend .sw-later{display:inline-block;width:22px;height:6px;margin-inline-end:4px;vertical-align:middle;border-radius:2px;background-color:#fdd835;box-shadow:0 0 0 1px rgba(26,26,26,.8)}
+.legend .sw-wave{background-image:repeating-linear-gradient(90deg,#e7f7ff 0 7px,transparent 7px 12px)}
+.legend .sw-later{background-image:radial-gradient(circle,#e7f7ff 1.2px,transparent 1.6px);background-size:6px 6px;background-repeat:repeat-x;background-position:center}
 .leaflet-pane .flood-flow-wave{animation:flood-flow-wave 1.2s steps(6) infinite}
 body.flood-flow-paused .leaflet-pane .flood-flow-wave{animation-play-state:paused}
 body.flood-flow-off .leaflet-pane .flood-flow-wave{animation:none}
