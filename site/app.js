@@ -7,6 +7,14 @@ let CFG,PREFS=loadPrefs(),VPS=[],map,riskL,streamL,vpL,baseL,borderL,jordanCtxL;
 const OFM_STYLE='https://tiles.openfreemap.org/styles/positron';
 const OFM_ATTR='<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
 const EOX_ATTR='<a href="https://cloudless.eox.at" target="_blank" rel="noopener noreferrer">EOxCloudless</a> https://cloudless.eox.at by <a href="https://eox.at" target="_blank" rel="noopener noreferrer">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)';
+// Israel and the surrounding area (Eilat/Arava, Golan, neighbours), with padding. Used as the pan/zoom-out limit and as the tile bounds of every base layer (SW v93).
+const ISRAEL_VIEW_BOUNDS=L.latLngBounds([[29.0,33.6],[34.1,36.6]]);
+const ISRAEL_MIN_ZOOM=7;
+function applyIsraelLimits(m){
+ if(!m)return;
+ m.setMinZoom(ISRAEL_MIN_ZOOM);
+ m.setMaxBounds(ISRAEL_VIEW_BOUNDS);
+}
 const BASEMAPS={
  ofm:{vector:true,maxZoom:18},
  topo:{url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',attr:'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener noreferrer">Esri</a> | © Esri — Esri, DeLorme, NAVTEQ, TomTom, Intermap, iPC, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), GIS User Community',maxZoom:18,maxNativeZoom:16},
@@ -46,7 +54,7 @@ function ofmStyle(){
  ML.style.catch(()=>{ML.style=null;});
  return ML.style;
 }
-function satLayer(){const s=BASEMAPS.sat;return L.tileLayer(s.url,{attribution:s.attr,maxZoom:s.maxZoom,maxNativeZoom:s.maxNativeZoom});}
+function satLayer(){const s=BASEMAPS.sat;return L.tileLayer(s.url,{attribution:s.attr,maxZoom:s.maxZoom,maxNativeZoom:s.maxNativeZoom,bounds:ISRAEL_VIEW_BOUNDS});}
 // Leaflet layer that shows the OpenFreeMap vector basemap once MapLibre has loaded. The map and overlays render first; the basemap fades in.
 // If WebGL or the library or the style is unavailable it falls back to the light raster satellite layer and fires basemapfallback.
 const VectorBase=L.Layer.extend({
@@ -83,7 +91,9 @@ const VectorBase=L.Layer.extend({
   Promise.all([loadMaplibre(),ofmStyle()]).then(res=>{
    if(!this._live)return;
    const map=this._map;
-   const gl=L.maplibreGL({style:res[1],attributionControl:{customAttribution:OFM_ATTR},pixelRatio:Math.min(window.devicePixelRatio||1,2),fadeDuration:120});
+   // Crop the vector/raster sources to the Israel area so no tiles outside it are requested (bounds on a style source overrides the TileJSON bounds).
+   const st=res[1]&&res[1].sources?{...res[1],sources:Object.fromEntries(Object.entries(res[1].sources).map(([k,v])=>[k,(v&&(v.type==='vector'||v.type==='raster'))?{...v,bounds:[ISRAEL_VIEW_BOUNDS.getWest(),ISRAEL_VIEW_BOUNDS.getSouth(),ISRAEL_VIEW_BOUNDS.getEast(),ISRAEL_VIEW_BOUNDS.getNorth()]}:v]))}:res[1];
+   const gl=L.maplibreGL({style:st,attributionControl:{customAttribution:OFM_ATTR},pixelRatio:Math.min(window.devicePixelRatio||1,2),fadeDuration:120});
    this._gl=gl;gl.addTo(map);
    const m=gl.getMaplibreMap(),box=gl.getContainer();
    const show=()=>{clearTimeout(this._ft);L.DomUtil.addClass(box,'gl-ready');};
@@ -110,7 +120,7 @@ function addBasemap(target,kind){
  kind=basemapKind(kind);
  let layer;
  if(kind==='ofm')layer=new VectorBase({defer:target===map&&document.readyState!=='complete'});
- else{const spec=BASEMAPS[kind];layer=L.tileLayer(spec.url,{attribution:spec.attr,maxZoom:spec.maxZoom,maxNativeZoom:spec.maxNativeZoom});}
+ else{const spec=BASEMAPS[kind];layer=L.tileLayer(spec.url,{attribution:spec.attr,maxZoom:spec.maxZoom,maxNativeZoom:spec.maxNativeZoom,bounds:ISRAEL_VIEW_BOUNDS});}
  layer.addTo(target);
  layer.bringToBack();
  return layer;
@@ -149,10 +159,8 @@ function northStyle(f){
  const a=Number(pr.a)||0;
  const z=map?map.getZoom():10;
  if(ndHidden(pr))return {opacity:0,weight:0,interactive:false};
+ if(!tierShown('north',pr,z))return {opacity:0,weight:0,interactive:false};
  if((ndPerennial(pr)||pr._srcPer)&&!perOn())return {opacity:0,weight:0,interactive:false};
- if(z<=7&&a<80)return {opacity:0,weight:0,interactive:false};
- if(z<=8&&a<30)return {opacity:0,weight:0,interactive:false};
- if(z<=9&&a<8)return {opacity:0,weight:0,interactive:false};
  const thr=typeof thrFor==='function'?thrFor({region:'north_center',sub:northSubAt(id)}):0.3;
  const above=Number.isFinite(prob)&&prob>=thr;
  let w=a>=500?4.2:a>20?2.2+1.8*(Math.log(a/20)/Math.log(500/20)):2;
@@ -177,6 +185,7 @@ function desertStyle(probs,src){
   const id=Number(Number(pr.ext)===1?pr.src_seg:pr.id);
   const p=Number(probs[id]);
   const dash=pr._dash?'6 5':null;
+  if(!tierShown('desert',pr,map?map.getZoom():8))return {opacity:0,weight:0,interactive:false};
   if(probs[id]!=null&&Number.isFinite(p)&&p>=DESERT_THR){
    const faded=forecastOnlyAt('desert',id,src);
    // Forecast-only (no radar-confirmed rain): faded and always yellow, never orange/red (Eyal 4.12.2026); red is for radar-seen rain.
@@ -191,6 +200,109 @@ function basinStyle(p){
  return {color:'#5c6b76',weight:.6,opacity:.5,fillColor:perennial?'#8aa':col(p.risk??p.risk_raw),fillOpacity:perennial?0.08:0.1,interactive:false};
 }
 let northL=null,northGen=0;
+// Stream zoom tiers (display only; SW v93). Channel segments are split by upstream area a (km2) into
+// data/channel_segments[_nondesert]_t{0,1,2}.geojson (tools/split_stream_tiers.py); the original files stay for tap/editor.
+// Tier 0 (a>=30) loads at opening; tier 1 (8<=a<30) from zoom 9; tier 2 (a<8) from zoom 10; low-order small streams stay at zoom 11.
+// A tier is also loaded when it holds a segment with an active alert or a saved user point, and such segments (and the
+// rest of their named stream) are drawn at every zoom, so a warning is never hidden. Each tier file is requested once per visit.
+const TIER_MINZ=[0,9,10],TIER_CUT=[30,8];
+const tierFiles={desert:['data/channel_segments_t0.geojson','data/channel_segments_t1.geojson','data/channel_segments_t2.geojson'],north:['data/channel_segments_nondesert_t0.geojson','data/channel_segments_nondesert_t1.geojson','data/channel_segments_nondesert_t2.geojson']};
+const tierP={desert:[null,null,null],north:[null,null,null]},tierOn={desert:[false,false,false],north:[false,false,false]};
+const tierSegs={desert:[null,null,null],north:[null,null,null]};
+let tierIndexP=null,tierIndex=null,tierRisk={desert:null,north:null},tierDesertFlags=null,savedSegs={desert:{},north:{}},savedNames={desert:{},north:{}};
+const tierName=(pr)=>String((pr&&(pr.name_he||pr.name))||'').trim();
+function tierOfArea(a){a=Number(a)||0;return a>=TIER_CUT[0]?0:a>=TIER_CUT[1]?1:2;}
+function tierAlert(region,id){
+ const r=tierRisk[region];if(!r||!Array.isArray(r.p)||id<0||id>=r.p.length)return false;
+ const p=Number(r.p[id]);if(!Number.isFinite(p))return false;
+ const thr=region==='north'?thrFor({region:'north_center',sub:Array.isArray(r.sub)?r.sub[id]:null}):DESERT_THR;
+ return p>=thr;
+}
+// Is this feature drawn at zoom z? Tier rule by area, plus: low zoom (<=7) keeps only a>=80 as before (north), unless alert/saved.
+function tierShown(region,pr,z){
+ const ext=Number(pr.ext)===1,id=Number(ext?pr.src_seg:pr.id),a=Number(pr.a)||0;
+ const t=tierOfArea(a);
+ const byZoom=z>=TIER_MINZ[t]&&!(z<=7&&a<80);
+ if(byZoom)return true;
+ if(savedSegs[region][id])return true;
+ const nm=ext?'':tierName(pr);
+ if(nm&&savedNames[region][nm])return true;
+ return tierAlert(region,id);
+}
+function readSavedSegs(){
+ const out={desert:{},north:{}};let list=[];
+ try{list=JSON.parse(localStorage.myPoints||'[]');}catch(e){}
+ if(Array.isArray(list))list.forEach(p=>{if(!p)return;const s=parseInt(p.seg,10);if(!isFinite(s)||s<0)return;out[p.region==='north_center'?'north':'desert'][s]=1;});
+ savedSegs=out;
+}
+function tierIndexLoad(){
+ if(!tierIndexP)tierIndexP=jget('data/stream_tiers_index.json',null).then(ix=>{tierIndex=(ix&&typeof ix.desert==='string'&&typeof ix.north==='string')?ix:null;return tierIndex;});
+ return tierIndexP;
+}
+function tierOfSeg(region,id){const s=tierIndex&&tierIndex[region];if(!s||id<0||id>=s.length)return -1;return Number(s.charAt(id));}
+// Tiers that must be loaded now: those shown at this zoom, plus tiers holding an alerted segment or a saved point.
+function tiersNeeded(region){
+ const z=map?map.getZoom():8,need=[true,z>=TIER_MINZ[1],z>=TIER_MINZ[2]];
+ if(z<=7){} 
+ const r=tierRisk[region];
+ const ids=Object.keys(savedSegs[region]).map(Number);
+ if(r&&Array.isArray(r.p))r.p.forEach((v,i)=>{if(tierAlert(region,i))ids.push(i);});
+ ids.forEach(id=>{const t=tierOfSeg(region,id);if(t>=0)need[t]=true;else if(!tierIndex){need[1]=need[2]=true;}});
+ // a saved stream may continue into smaller tiers: keep its named segments visible too
+ if(Object.keys(savedNames[region]).length){for(let t=0;t<3;t++){const fs=tierSegs[region][t];if(fs&&fs.some(f=>savedNames[region][tierName(f.properties)]))need[t]=true;}}
+ return need;
+}
+function tierGroup(region){return region==='desert'?streamL:northL;}
+function tierStyle(region){return region==='desert'?desertStyle((tierRisk.desert&&Array.isArray(tierRisk.desert.p))?tierRisk.desert.p:[],tierDesertFlags):northStyle;}
+function loadTier(region,t){
+ if(!tierP[region][t])tierP[region][t]=jget(tierFiles[region][t],null).then(g=>{
+  if(!g||!Array.isArray(g.features)){tierP[region][t]=null;return null;}
+  let feats=g.features;
+  if(region==='desert')feats=dashSplit({features:feats}).features;
+  else{const per={};feats.forEach(f=>{const q=f.properties||{};if(Number(q.ext)!==1&&ndPerennial(q))per[Number(q.id)]=1;});feats=feats.map(f=>(f.properties&&Number(f.properties.ext)===1)?{...f,properties:{...f.properties,_srcPer:!!per[Number(f.properties.src_seg)]}}:f);}
+  tierSegs[region][t]=feats;
+  return L.geoJSON({type:'FeatureCollection',features:feats},{style:f=>tierStyle(region)(f),interactive:false});
+ });
+ return tierP[region][t];
+}
+function collectSavedNames(region){
+ const want=savedSegs[region];if(!Object.keys(want).length)return;
+ for(let t=0;t<3;t++){const fs=tierSegs[region][t];if(!fs)continue;fs.forEach(f=>{const q=f.properties||{};if(Number(q.ext)!==1&&want[Number(q.id)]){const nm=tierName(q);if(nm)savedNames[region][nm]=1;}});}
+}
+let tierGen={desert:0,north:0};
+async function applyTiers(region){
+ const grp=tierGroup(region);if(!map||!grp)return;
+ if(region==='north'&&!northOn())return;
+ const gen=++tierGen[region];
+ await tierIndexLoad();
+ readSavedSegs();
+ collectSavedNames(region);
+ const need=tiersNeeded(region);
+ for(let t=0;t<3;t++){
+  if(!need[t])continue;
+  const l=await loadTier(region,t);
+  if(gen!==tierGen[region])return;
+  if(l&&!grp.hasLayer(l)){grp.addLayer(l);tierOn[region][t]=true;}
+ }
+ collectSavedNames(region);
+ // a saved stream found in a newly loaded tier may extend into another tier
+ const need2=tiersNeeded(region);
+ for(let t=0;t<3;t++){if(need2[t]&&!need[t]){const l=await loadTier(region,t);if(gen!==tierGen[region])return;if(l&&!grp.hasLayer(l)){grp.addLayer(l);tierOn[region][t]=true;}}}
+ for(let t=0;t<3;t++){
+  const l=await (tierP[region][t]||Promise.resolve(null));
+  if(!l)continue;
+  if(!need2[t]&&grp.hasLayer(l))grp.removeLayer(l);
+ }
+ restyleTiers(region);
+ raiseOverlays();
+}
+function restyleTiers(region){
+ const grp=tierGroup(region);if(!grp)return;
+ const st=tierStyle(region);
+ grp.eachLayer(l=>{if(l.setStyle)l.setStyle(st);syncYellowOutline(l);});
+}
+function applyAllTiers(){applyTiers('desert');if(northOn())applyTiers('north');}
+window.FloodTiers={apply:applyAllTiers};
 let smallL=null,smallP=null;const SMALL_MINZ=11;
 function smallStyle(){return {color:'#4a90c2',weight:1,opacity:0.8,interactive:false};}
 function loadSmall(){
@@ -318,22 +430,16 @@ async function loadNorth(){
  const gen=++northGen;
  if(northL){map.removeLayer(northL);northL=null;}
  if(!northOn())return;
- let gj=await jget('data/channel_segments_nondesert.geojson',null);
- if(gen!==northGen||!northOn())return;
- if(!gj||!Array.isArray(gj.features))return;
- const ext=await jget('data/channel_extensions_nondesert.geojson',null);
- if(gen!==northGen||!northOn())return;
- if(ext&&Array.isArray(ext.features)){const per={};gj.features.forEach(f=>{const q=f.properties||{};if(ndPerennial(q))per[Number(q.id)]=1;});gj={...gj,features:gj.features.concat(ext.features.filter(f=>f.properties&&Number(f.properties.ext)===1).map(f=>({...f,properties:{...f.properties,_srcPer:!!per[Number(f.properties.src_seg)]}})))};}
  const risk=await jget('data/segment_risk_nondesert.json',null);
+ if(gen!==northGen||!northOn())return;
  const probs=risk&&Array.isArray(risk.p)?risk.p:[];
  window._fromRadarNd=parseSourceFlags(risk&&risk.from_radar,probs.length);
- northL=L.geoJSON(gj,{interactive:false,style:northStyle}).addTo(map);
+ tierRisk.north=risk;
+ northL=L.featureGroup().addTo(map);
  northL._probs=probs;
  northL._fromRadar=window._fromRadarNd;
  northL._sub=risk&&Array.isArray(risk.sub)?risk.sub:[];
- northL.setStyle(northStyle);
- syncYellowOutline(northL);
- raiseOverlays();
+ await applyTiers('north');
 }
 // Israel land border (Natural Earth, public domain; Arava stretch from OSM, ODbL – tools/splice_osm_arava_border.py): bold yellow on a thin dark casing. Above basins, below streams/points/popups.
 function loadBorder(){
@@ -397,6 +503,7 @@ function show(p){
  document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.p===p;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
  location.hash=p;
  if(p==='map'&&map)setTimeout(()=>map.invalidateSize(),50);
+ if(p==='points'&&window._foCards&&typeof appendForecastOnlyNear==='function'){const q=window._foCards;window._foCards=[];q.forEach(([root,v])=>{if(!root.isConnected)return;const lat=num(v.snap_lat)!=null?num(v.snap_lat):num(v.lat);const lon=num(v.snap_lon)!=null?num(v.snap_lon):num(v.lon);appendForecastOnlyNear(root,lat,lon);});}
  if(p==='alerts')loadAlerts();
  if(p==='set')renderSet();
  if(p==='report'&&typeof openReport==='function')openReport();
@@ -496,7 +603,8 @@ async function init(){
  {const nt=CFG.north_alert_thr;if(nt&&typeof nt==='object'){const c=num(nt.center),e=num(nt.ne);if(c!=null&&c>=0.05&&c<=0.9&&e!=null&&e>=0.05&&e<=0.9)NORTH_THR={center:c,ne:e};}}
  {const dt=num(CFG.desert_alert_thr);if(dt!=null&&dt>=0.05&&dt<=0.9)DESERT_THR=dt;try{OWN_THR=JSON.parse(localStorage.prefs||'{}').threshold!=null;}catch(e){}}
  applyRadarOffBanner();
- map=L.map('map',{zoomControl:false,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120,scrollWheelZoom:true,attributionControl:false}).setView([30.9,35.0],8);
+ map=L.map('map',{zoomControl:false,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120,scrollWheelZoom:true,attributionControl:false,minZoom:ISRAEL_MIN_ZOOM,maxBounds:ISRAEL_VIEW_BOUNDS,maxBoundsViscosity:1}).setView([30.9,35.0],8);
+ applyIsraelLimits(map);map.on('resize',()=>applyIsraelLimits(map));
  if(typeof FlowStatus!=='undefined'&&FlowStatus.attach)FlowStatus.attach(map,function(){return VPS;});
  L.control.zoom({position:'bottomleft',zoomInTitle:'הגדלת התצוגה',zoomOutTitle:'הקטנת התצוגה'}).addTo(map);
  // Leaflet's popup close button is labelled in English; keep screen readers in Hebrew.
@@ -504,15 +612,15 @@ async function init(){
  addLocateControl();
  L.control.attribution({position:'bottomleft',prefix:false}).addTo(map);
  addNameAttribution(map);
- map.on('zoomend',()=>{if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}applySmall();});
+ map.on('zoomend',()=>{if(northL)restyleTiers('north');applyAllTiers();applySmall();});
  let savedBase='sat';
  try{savedBase=localStorage.basemap||'sat';}catch(e){}
  map.on('basemapfallback',()=>{const sel=$('#base');if(sel&&sel.value!=='sat')sel.value='sat';});
  setMainBase(savedBase);
  $('#base').onchange=()=>setMainBase($('#base').value);
  {const fl=$('#fc-label');if(fl)fl.textContent='תחזית 48 שעות'+(CFG.live?' ('+txt(CFG.live)+')':'');}
- $('#per').onchange=()=>{loadRisk();if(northL){northL.setStyle(northStyle);syncYellowOutline(northL);}};
- Promise.all([api('data/channel_segments.geojson'),jget('data/channel_extensions_desert.geojson',null),jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([g,x,sr,flags])=>{if(x&&Array.isArray(x.features))g={...g,features:g.features.concat(x.features.filter(f=>f.properties&&Number(f.properties.ext)===1))};if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);window._radarUpDe=parseSourceFlags(sr&&sr.radar_up,sr&&Array.isArray(sr.p)?sr.p.length:0);streamL=L.geoJSON(dashSplit(g),{style:desertStyle(sr&&Array.isArray(sr.p)?sr.p:[],window._fromRadarDe),interactive:false}).addTo(map);syncYellowOutline(streamL);raiseOverlays();});
+ $('#per').onchange=()=>{loadRisk();if(northL)restyleTiers('north');};
+ Promise.all([jget('data/segment_risk.json',null),loadSegmentRadar()]).then(([sr,flags])=>{if(flags)window._radarFlags=flags;addRadarAttribution();window._fromRadarDe=parseSourceFlags(sr&&sr.from_radar,sr&&Array.isArray(sr.p)?sr.p.length:0);window._radarUpDe=parseSourceFlags(sr&&sr.radar_up,sr&&Array.isArray(sr.p)?sr.p.length:0);tierRisk.desert=sr;tierDesertFlags=window._fromRadarDe;streamL=L.featureGroup().addTo(map);applyTiers('desert');});
  const north=$('#north');
  if(north){
   if(localStorage.north_layer==='0')north.checked=false;
@@ -612,7 +720,9 @@ function cardEl(v,short){
   links.forEach((pair,i)=>{if(i)line.appendChild(document.createTextNode(' · '));line.appendChild(extLink(pair[0],pair[1]));});
   root.appendChild(line);
  }
- if(typeof appendForecastOnlyNear==='function'){
+ // Point cards (not popups) are built at start-up while the points page is hidden: fill their forecast-only note when that page is opened (SW v93).
+ if(!short&&(()=>{const pg=$('#p-points');return pg&&!pg.classList.contains('on');})()){(window._foCards=window._foCards||[]).push([root,v]);}
+ else if(typeof appendForecastOnlyNear==='function'){
   const lat=num(v.snap_lat)!=null?num(v.snap_lat):num(v.lat);
   const lon=num(v.snap_lon)!=null?num(v.snap_lon):num(v.lon);
   appendForecastOnlyNear(root,lat,lon);
