@@ -3,7 +3,7 @@
 Scores catchments_nondesert.json with model/nondesert_flow.txt (and the
 significant-flood booster). Desert files and desert scoring are not used here.
 """
-import gzip, json, os
+import gzip, json, math, os
 import numpy as np
 import pandas as pd
 import lightgbm as lgb
@@ -39,6 +39,15 @@ BY_ID = {}
 # Alerts/push (BY_ID / nd.lookup), basin scores, threshold, calibration and `strong` are NOT changed.
 DS_PROPAGATE = os.environ.get('ND_DS_PROPAGATE', '1') != '0'
 DS_K = 0.3
+# Recent-rain window (prepared 15.12.2026 for Eyal's approval). The event window used to start at 'now', so a basin's risk
+# fell to 0 as soon as the forecast showed the rain had ended, while the flow peak arrives hours later.
+# The window now also looks back N hours, N = clip(ceil(tt_med_h + RECENT_FLOW_H), RECENT_MIN_H, RECENT_MAX_H), so rain that
+# has just fallen keeps the basin scored until the expected flow window ends. Same model, features, threshold and calibration:
+# the basin is scored on both windows and keeps the higher probability. Kill switch: ND_RECENT_RAIN=0 restores the old window.
+RECENT_RAIN = os.environ.get('ND_RECENT_RAIN', '1') != '0'
+RECENT_FLOW_H = 6.0
+RECENT_MIN_H = 6
+RECENT_MAX_H = 12
 
 
 def _load():
@@ -100,12 +109,25 @@ def _weighted_series(g, mask):
     return (hourly[:, r, c] * w).sum(1)
 
 
-def event_features(series, times, now):
-    """Next rain event in the forecast, plus antecedent rain before it starts."""
+def recent_window_h(basin):
+    """Look-back hours for the recent-rain window: outlet travel time (tt_med) plus a flow allowance, clipped."""
+    try:
+        tt = float(basin.get('tt_med_s') or 0) / 3600.0
+    except (TypeError, ValueError):
+        tt = 0.0
+    if not np.isfinite(tt) or tt < 0:
+        tt = 0.0
+    return int(min(RECENT_MAX_H, max(RECENT_MIN_H, math.ceil(tt + RECENT_FLOW_H))))
+
+
+def event_features(series, times, now, lookback_h=0):
+    """Next rain event in the forecast, plus antecedent rain before it starts.
+    lookback_h > 0 also counts rain that fell in the last lookback_h hours as part of the event window."""
     times = pd.DatetimeIndex(times)
     series = np.asarray(series, dtype=float)
     wet = series >= WET
-    horizon = np.where((times >= now) & (times <= now + pd.Timedelta(hours=72)))[0]
+    t_from = now - pd.Timedelta(hours=int(lookback_h)) if lookback_h else now
+    horizon = np.where((times >= t_from) & (times <= now + pd.Timedelta(hours=72)))[0]
     max24 = _roll_max(series[horizon], 24) if len(horizon) else 0.0
     wet_h = [int(i) for i in horizon if wet[i]]
     if wet_h:
@@ -150,6 +172,7 @@ def event_features(series, times, now):
         ante30=ante(720),
         forecast_max24=max24,
         peak_time=times[min(peak_i, len(times) - 1)],
+        start_i=int(start),
     )
 
 
@@ -187,24 +210,35 @@ def score_basins(g, now):
     meta = []
     for sid, basin in cat['basins'].items():
         series = _weighted_series(g, basin['mask'])
-        ev = event_features(series, g.t, now)
         st = _static_row(sid, basin, static)
-        doy = ev['peak_time'].dayofyear
-        row = dict(ev)
-        row.update(st)
-        row['doy_s'] = float(np.sin(2 * np.pi * doy / 365))
-        row['doy_c'] = float(np.cos(2 * np.pi * doy / 365))
-        rows.append(row)
-        meta.append((sid, basin, ev, st))
+        evs = [event_features(series, g.t, now)]
+        if RECENT_RAIN:
+            ev1 = event_features(series, g.t, now, recent_window_h(basin))
+            if ev1['start_i'] != evs[0]['start_i'] or ev1['dur_h'] != evs[0]['dur_h']:
+                evs.append(ev1)
+        for k, ev in enumerate(evs):
+            doy = ev['peak_time'].dayofyear
+            row = dict(ev)
+            row.update(st)
+            row['doy_s'] = float(np.sin(2 * np.pi * doy / 365))
+            row['doy_c'] = float(np.cos(2 * np.pi * doy / 365))
+            rows.append(row)
+            meta.append((sid, basin, ev, st, k))
     X = np.array([[float(r.get(f, -1.0 if f == 'summer_flow_frac' else 0.0)) for f in FEATS] for r in rows], dtype=float)
     raw_f = flow_b.predict(X)
     raw_s = sig_b.predict(X)
     cal_f = _platt(raw_f, FLOW['platt_a'], FLOW['platt_b'])
     cal_s = _platt(raw_s, SIG['platt_a'], SIG['platt_b'])
+    # One candidate per window; keep the window with the higher published probability (ties keep the forward window).
+    best = {}
+    for i, (sid, basin, ev, st, k) in enumerate(meta):
+        pf = 0.0 if ev['forecast_max24'] < DRY_MM else float(cal_f[i])
+        if sid not in best or pf > best[sid][0]:
+            best[sid] = (pf, i)
     out = {}
-    for i, (sid, basin, ev, st) in enumerate(meta):
+    for sid, (pf, i) in best.items():
+        _, basin, ev, st, k = meta[i]
         dry = ev['forecast_max24'] < DRY_MM
-        pf = 0.0 if dry else float(cal_f[i])
         ps = 0.0 if dry else float(cal_s[i])
         sub = subregion(sid)
         thr_site = alert_thr_for(sub)
@@ -216,7 +250,7 @@ def score_basins(g, now):
             lat=st['lat'], lon=st['lon'], area=float(basin.get('area_km2') or st['area']),
             p=round(pf, 3), p_raw=round(float(raw_f[i]), 3), p_sig=round(ps, 3),
             alert=alert, strong=strong, sub=sub, thr=thr_site, rain=round(ev['total'], 1),
-            max24=round(ev['forecast_max24'], 1), peak=ev['peak_time'], dry=dry,
+            max24=round(ev['forecast_max24'], 1), peak=ev['peak_time'], dry=dry, recent=bool(k == 1),
         )
     return out, segs['segments']
 
