@@ -199,7 +199,7 @@
     Promise.all([j('data/segment_risk.json'), northEnabled() ? j('data/segment_risk_nondesert.json') : Promise.resolve(null)]).then(function (rr) {
       if (g0 !== gen) return;
       if (!flowAny(rr[0]) && !flowAny(rr[1])) { cached = []; clear(); return; }
-      return loadTapData().then(function (data) {
+      return (typeof loadTapDataFlow === 'function' ? loadTapDataFlow() : loadTapData()).then(function (data) {
         if (g0 !== gen) return;
         cached = collect(data);
         draw(pick(cached));

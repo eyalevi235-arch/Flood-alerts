@@ -166,7 +166,8 @@ function ensureReportMap() {
   if (reportMap) { setTimeout(function () { reportMap.invalidateSize(); }, 60); return; }
   var host = document.getElementById('report-map');
   if (!host || typeof L === 'undefined') return;
-  reportMap = L.map(host, {zoomControl: false, attributionControl: true, zoomSnap: 0.5, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, scrollWheelZoom: true}).setView([30.9, 35.0], 7);
+  reportMap = L.map(host, {zoomControl: false, attributionControl: true, zoomSnap: 0.5, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, scrollWheelZoom: true, minZoom: typeof ISRAEL_MIN_ZOOM === 'number' ? ISRAEL_MIN_ZOOM : 7, maxBounds: typeof ISRAEL_VIEW_BOUNDS !== 'undefined' ? ISRAEL_VIEW_BOUNDS : undefined, maxBoundsViscosity: 1}).setView([30.9, 35.0], 7);
+  if (typeof applyIsraelLimits === 'function') { applyIsraelLimits(reportMap); reportMap.on('resize', function () { applyIsraelLimits(reportMap); }); }
   if (typeof addNameAttribution === 'function') addNameAttribution(reportMap);
   if (typeof addBasemap === 'function') addBasemap(reportMap, 'sat');
   setTimeout(function () { reportMap.invalidateSize(); }, 60);

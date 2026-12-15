@@ -18,6 +18,7 @@ function storeMyPoints(list) {
   if (typeof syncSub === 'function') syncSub(false);
   drawMyPoints();
   renderMyPointList();
+  if (window.FloodTiers && window.FloodTiers.apply) window.FloodTiers.apply();
 }
 function myPointsPayload() {
   return loadMyPoints().map(function (p) {
@@ -37,15 +38,66 @@ function myPointsPayload() {
   }).filter(Boolean);
 }
 function loadTapData() {
+  tapWanted = null; // full geometry requested: later partial builds include every tier
+  if (tapFullP) return tapFullP;
+  if (tapCache && !tapPartial) return tapCache;
+  tapFullP = buildTapData(null);
+  tapCache = tapFullP;
+  tapPartial = false;
+  return tapFullP;
+}
+var tapFullP = null, tapPartial = false, tapWanted = undefined;
+// Flow waves (>= 70%) only need the tiers that hold such segments; load those tiers only (SW v93).
+function loadTapDataFlow() {
+  if (tapFullP) return tapFullP;
   if (tapCache) return tapCache;
+  tapCache = flowTiers().then(function (w) { if (tapFullP) return tapFullP; tapWanted = w; tapPartial = !!w; return buildTapData(w); });
+  return tapCache;
+}
+function flowTiers() {
+  function j(u) { return FloodData.json(u).catch(function () { return null; }); }
+  return Promise.all([j('data/stream_tiers_index.json'), j('data/segment_risk.json'), j('data/segment_risk_nondesert.json')]).then(function (a) {
+    var ix = a[0];
+    if (!ix || typeof ix.desert !== 'string' || typeof ix.north !== 'string') return null;
+    var w = {desert: [true, false, false], north: [true, false, false]};
+    [['desert', a[1]], ['north', a[2]]].forEach(function (rp) {
+      var r = rp[1];
+      if (!r || !Array.isArray(r.p)) return;
+      r.p.forEach(function (v, i) { if (Number(v) >= 0.7) { var t = i < ix[rp[0]].length ? Number(ix[rp[0]].charAt(i)) : -1; if (t >= 0 && t <= 2) w[rp[0]][t] = true; else { w[rp[0]][1] = true; w[rp[0]][2] = true; } } });
+    });
+    return w;
+  }).catch(function () { return null; });
+}
+function buildTapData(wanted) {
+  if (tapCache && false) return tapCache;
   // Shared loader (data_cache.js): same file requested elsewhere = one request, one parsed copy (read-only here).
   function geo(url) { return FloodData.json(url).catch(function (e) { if (typeof e === 'number') return {features: []}; throw e; }); }
+  // Zoom tiers (SW v93): the display splits each channel file into tier files that also carry its extensions (ext=1).
+  // Tap loads all tiers (only when tap data is first needed) and gets the same features as the old full file + extensions file.
+  function tierGeo(urls, fallback) {
+    var region = urls[0].indexOf('nondesert') >= 0 ? 'north' : 'desert';
+    var w = tapWanted === undefined ? wanted : tapWanted;
+    return Promise.all(urls.map(function (u, t) { if (w && !w[region][t]) return Promise.resolve({features: [], _skip: true}); return FloodData.json(u).catch(function () { return null; }); })).then(function (parts) {
+      var head = parts.filter(function (g) { return g && !g._skip; })[0];
+      if (parts.some(function (g) { return !g || !Array.isArray(g.features); })) return geo(fallback);
+      parts = parts.map(function (g) { return g._skip ? {features: []} : g; });
+      if (head && head !== parts[0]) parts = [head].concat(parts);
+      var feats = [];
+      parts.forEach(function (g) { feats = feats.concat(g.features); });
+      var out = {};
+      for (var k in parts[0]) if (k !== 'features') out[k] = parts[0][k];
+      out.type = 'FeatureCollection';
+      out.features = feats;
+      out._withExt = true;
+      return out;
+    });
+  }
   function jsonOr(url, dflt) { return FloodData.json(url).catch(function () { return dflt; }); }
   tapCache = Promise.all([
     geo('data/risk_live.geojson'),
-    geo('data/channel_segments.geojson'),
+    tierGeo(['data/channel_segments_t0.geojson', 'data/channel_segments_t1.geojson', 'data/channel_segments_t2.geojson'], 'data/channel_segments.geojson'),
     jsonOr('data/segment_risk.json', null),
-    geo('data/channel_segments_nondesert.geojson'),
+    tierGeo(['data/channel_segments_nondesert_t0.geojson', 'data/channel_segments_nondesert_t1.geojson', 'data/channel_segments_nondesert_t2.geojson'], 'data/channel_segments_nondesert.geojson'),
     jsonOr('data/segment_risk_nondesert.json', null),
     jsonOr('data/id_map_nondesert_v2_to_v3b.json', {}),
     geo('data/coverage.geojson'),
@@ -75,7 +127,7 @@ function loadTapData() {
       var g = f.geometry, p = f.properties || {};
       if (!g || g.type !== 'LineString' || !g.coordinates || g.coordinates.length < 2) return;
       var id = parseInt(p.id, 10);
-      if (!isFinite(id)) return;
+      if (!isFinite(id) || Number(p.ext) === 1) return;
       lines.push({coords: g.coordinates, id: id, name: p.name || '', nameHe: p.name_he || '', flowsInto: p.flows_into || '', mainNahal: p.main_nahal || '', area: Number(p.a), basin: p.b != null ? String(p.b) : '', region: 'desert', perennial: false});
     });
     var northLines = [];
@@ -83,12 +135,12 @@ function loadTapData() {
       var g = f.geometry, p = f.properties || {};
       if (!g || g.type !== 'LineString' || !g.coordinates || g.coordinates.length < 2) return;
       var id = parseInt(p.id, 10);
-      if (!isFinite(id) || Number(p.hidden) === 1) return;
+      if (!isFinite(id) || Number(p.hidden) === 1 || Number(p.ext) === 1) return;
       northLines.push({coords: g.coordinates, id: id, name: p.name || '', nameHe: p.name_he || '', flowsInto: p.flows_into || '', mainNahal: p.main_nahal || '', area: Number(p.a), basin: p.b != null ? String(p.b) : '', region: 'north', perennial: p.perennial != null ? !!p.perennial : (p.p === 1 || p.p === true)});
     });
     // Display-only extensions (ext=1): snap like a channel, but carry src_seg's id so risk/saving use the model segment.
     // An extension of a perennial src_seg hides/unsnaps with it when the perennial checkbox is off (team-lead decision).
-    [[pair[10], lines], [pair[11], northLines]].forEach(function (pr) {
+    [[pair[1] && pair[1]._withExt ? {features: (pair[1].features || []).filter(function (f) { return f.properties && Number(f.properties.ext) === 1; })} : pair[10], lines], [pair[3] && pair[3]._withExt ? {features: (pair[3].features || []).filter(function (f) { return f.properties && Number(f.properties.ext) === 1; })} : pair[11], northLines]].forEach(function (pr) {
       var byId = {};
       pr[1].forEach(function (l) { if (!(l.id in byId)) byId[l.id] = l; });
       ((pr[0] && pr[0].features) || []).forEach(function (f) {
@@ -898,6 +950,15 @@ function bindTap(target) {
 }
 function resnapNorthPoints() {
   var version = (typeof CFG !== 'undefined' && CFG && CFG.nd_geom_version) || ND_GEOM_VERSION;
+  var dgv = (typeof DESERT_GEOM_VERSION !== 'undefined' && DESERT_GEOM_VERSION) || '';
+  // Same outcome without geometry: a point whose stamp is current is returned unchanged by both resnap functions.
+  var needs = loadMyPoints().some(function (p) {
+    if (p.region === 'north_center') return !(p.nd_geom_version === version && !p.out_of_coverage);
+    var seg = parseInt(p.seg, 10);
+    if (!isFinite(seg)) return false;
+    return !(dgv && p.dg_geom_version === dgv && !p.out_of_coverage);
+  });
+  if (!needs) return Promise.resolve(false);
   return loadTapData().then(function (data) {
     var ver = (data && data.ndGeomVersion) || version;
     var list = loadMyPoints();
@@ -973,3 +1034,4 @@ function renderHot() {
     });
   }).catch(function () { if (gen === hotGen) msg('לא הצלחנו לטעון את רשימת הנחלים.'); });
 }
+

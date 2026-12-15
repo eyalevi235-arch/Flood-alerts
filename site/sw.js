@@ -1,4 +1,4 @@
-const C='flood-v92',SHELL=['./','./index.html','./data_cache.js','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
+const C='flood-v93',SHELL=['./','./index.html','./data_cache.js','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
 // MapLibre files are big (about 370 KB gzipped) and only the vector topo basemap needs them, so they are not part of the install-time shell. They are cached on first use, cache-first, in a cache named by the library version (kept across app version bumps).
 const V='flood-vendor-maplibre-5.24.1';
 self.addEventListener('install',e=>e.waitUntil((async()=>{
