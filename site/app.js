@@ -361,7 +361,8 @@ function loadSegmentRadar(){
  window._radarFlagsP=(async function(){
   for(const url of RADAR_FLAG_URLS){
    try{
-    const r=await fetch(url,{cache:'no-cache'});
+    const busted=(window.FloodData&&FloodData.bust)?FloodData.bust(url):url;
+    const r=await fetch(busted,{cache:window.FLOOD_REFRESH?'no-store':'no-cache'});
     if(!r.ok)continue;
     const parsed=parseSegmentRadar(await r.json());
     if(parsed){window._radarFlags=parsed;return parsed;}
@@ -1011,6 +1012,30 @@ setInstallUi();
 // Old ack_disclaimer_v1 is ignored on purpose: shown every visit unless "don't show again" was checked.
 $('#gate').hidden=(()=>{try{return localStorage.hide_disclaimer_v2==='1';}catch(e){return false;}})();
 if(!$('#gate').hidden){const ok=$('#gate-ok');if(ok)ok.focus();}
+// Reload forecast/risk and the radar flag file. Clears the PWA cache (not the MapLibre vendor cache), then
+// navigates with ?refresh= so the service worker and GitHub Pages cannot answer from a stale entry.
+function refreshLatest(){
+ const btn=$('#refresh-data');
+ if(!btn||btn.disabled)return;
+ btn.disabled=true;
+ btn.setAttribute('aria-busy','true');
+ const stamp=String(Date.now());
+ try{sessionStorage.setItem('flood_refresh',stamp);}catch(e){}
+ let gone=false;
+ const go=()=>{
+  if(gone)return;
+  gone=true;
+  const u=new URL(location.href);
+  u.searchParams.set('refresh',stamp);
+  location.replace(u.href);
+ };
+ const jobs=[];
+ if(window.caches&&caches.keys)jobs.push(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.indexOf('flood-vendor-')!==0).map(k=>caches.delete(k)))).catch(()=>{}));
+ Promise.all(jobs).then(go,go);
+ setTimeout(go,2500);
+}
+const refreshBtn=$('#refresh-data');
+if(refreshBtn)refreshBtn.addEventListener('click',refreshLatest);
 if('serviceWorker'in navigator){
  navigator.serviceWorker.register('./sw.js').then(reg=>{
   const ping=()=>reg.update();

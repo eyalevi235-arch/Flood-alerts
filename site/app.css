@@ -50,7 +50,7 @@ td,th{border-bottom:1px solid #eee;padding:3px;text-align:right}
 .sw-pt{background:#1e88e5}
 .sw-flow{background:#0a7a4a}
 .sw-north{background:#1565c0}
-.ctl{position:absolute;top:10px;right:10px;z-index:500;background:#fffe;padding:6px 8px;border-radius:8px;font-size:13px}
+.ctl{position:absolute;top:52px;right:10px;z-index:500;background:#fffe;padding:6px 8px;border-radius:8px;font-size:13px}
 .btn{background:#0b4f6c;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;margin:4px 0}
 .btn:disabled,.btn[aria-busy="true"]{opacity:.72;cursor:progress}
 .btn.alt{background:#567}
@@ -126,7 +126,7 @@ fieldset{border:1px solid #ccd;border-radius:8px;margin:8px 0;padding:8px}
 .leaflet-bottom.leaflet-left .leaflet-control-attribution{margin-bottom:8px}
 .coverage-note{color:#51606f;font-size:12px;font-weight:400;margin-top:8px}
 @media (max-width:480px){
- .ctl{left:8px;right:8px;top:8px;max-height:30vh;overflow:auto;font-size:12px}
+ .ctl{left:8px;right:8px;top:48px;max-height:30vh;overflow:auto;font-size:12px}
  .legend{left:8px;right:8px;bottom:8px;max-height:none;font-size:11px;line-height:1.25;padding:6px 8px}
  .leaflet-popup-content{max-height:min(48vh,calc(100vh - 280px));overflow:auto}
  .leaflet-popup{max-width:calc(100vw - 28px)}
@@ -143,7 +143,7 @@ header .ui-chip-ims{flex:none;width:22px;height:22px;padding:0;border-radius:50%
 .ui-x-inline{float:none;width:16px;height:16px;line-height:14px;font-size:12px;vertical-align:middle;margin:0 0 0 4px}
 .ui-chip{border:0;background:#fffe;color:#0b4f6c;border-radius:14px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;box-shadow:0 1px 3px #0003;cursor:pointer}
 .ui-chip[hidden]{display:none}
-.ui-chip-ctl{position:absolute;top:10px;right:10px;z-index:500}
+.ui-chip-ctl{position:absolute;top:10px;right:52px;z-index:500}
 .ui-chip-legend{position:absolute;bottom:10px;right:10px;z-index:500}
 .hot{position:absolute;top:42px;left:10px;z-index:500;background:#fffe;padding:6px 8px;border-radius:8px;font-size:12px;max-width:240px}
 .hot-list{max-height:34vh;overflow:auto;margin-top:2px}
@@ -162,11 +162,11 @@ body.hid-legal .ui-chip-legend{bottom:40px}
 @media (max-width:480px){
  header{padding:6px 10px;font-size:15px;align-items:center}
  header small{font-size:10px}
- .ctl{left:auto;right:6px;top:6px;max-width:62vw;font-size:11px;line-height:1.35;padding:4px 6px}
+ .ctl{left:auto;right:6px;top:48px;max-width:62vw;font-size:11px;line-height:1.35;padding:4px 6px}
  .ctl select{font-size:11px;padding:1px 2px;width:auto;max-width:42vw;border-radius:4px}
  .ctl input[type=checkbox]{width:12px;height:12px;margin:0 0 0 3px;vertical-align:middle}
  .ctl .muted{font-size:10px}
- .ui-chip-ctl{top:6px;right:6px}
+ .ui-chip-ctl{top:6px;right:48px}
  .legend{left:auto;right:6px;bottom:6px;font-size:10px;line-height:1.2;padding:4px 6px}
  .legend .sw{width:9px;height:9px}
  .ui-chip-legend{bottom:6px;right:6px}
@@ -226,6 +226,20 @@ body.flood-flow-off .leaflet-pane .flood-flow-wave{animation:none}
 #share-status,#install-hint{margin:8px 0 0}
 
 /* My-location control: client-side GPS only, never sent */
+/* Refresh sits in the physical top-right corner (visual top-right on this RTL page). The layer chip is to its left; the open layer panel starts below it. */
+.refresh-ctl{position:absolute;top:10px;right:10px;z-index:560;width:34px;height:34px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:4px;background:#fff;color:#0b4f6c;box-shadow:0 1px 5px rgba(0,0,0,.65);cursor:pointer;line-height:1}
+.refresh-ctl:hover,.refresh-ctl:focus-visible{background:#e4eef3;color:#0b4f6c}
+.refresh-ctl:disabled{cursor:progress}
+.refresh-ctl svg{display:block}
+.refresh-ctl[aria-busy="true"] svg{animation:flood-refresh-spin .7s linear infinite}
+@keyframes flood-refresh-spin{to{transform:rotate(-360deg)}}
+@media (prefers-reduced-motion:reduce){
+ .refresh-ctl[aria-busy="true"] svg{animation:none}
+ .refresh-ctl[aria-busy="true"]{opacity:.6}
+}
+@media (max-width:480px){
+ .refresh-ctl{top:6px;right:6px;width:36px;height:36px}
+}
 .locate-ctl{direction:ltr;margin-bottom:8px}
 .locate-ctl a.locate-btn{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:#fff;color:#0b4f6c;line-height:1;border-radius:4px}
 .locate-ctl a.locate-btn:hover,.locate-ctl a.locate-btn:focus-visible{background:#e4eef3;color:#0b4f6c}

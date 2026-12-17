@@ -101,7 +101,7 @@ function buildTapData(wanted) {
     jsonOr('data/segment_risk_nondesert.json', null),
     jsonOr('data/id_map_nondesert_v2_to_v3b.json', {}),
     geo('data/coverage.geojson'),
-    fetch('data/risk_nondesert.geojson', {cache: 'no-cache'}).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    fetch((window.FloodData && FloodData.bust) ? FloodData.bust('data/risk_nondesert.geojson') : 'data/risk_nondesert.geojson', {cache: window.FLOOD_REFRESH ? 'no-store' : 'no-cache'}).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
       if (!t) return {features: []};
       try { return JSON.parse(t.replace(/\bNaN\b/g, 'null')); } catch (e) { return {features: []}; }
     }).catch(function () { return {features: []}; }),

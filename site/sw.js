@@ -1,4 +1,4 @@
-const C='flood-v93',SHELL=['./','./index.html','./data_cache.js','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
+const C='flood-v94',SHELL=['./','./index.html','./data_cache.js','./app.js','./editor_gate.js','./app.css','./reports.js','./report_rules.js','./tap_basin.js','./tap.js','./flow_marker.js','./flow_status.js','./collapse.js','./manifest.json','./icon-192.png','./icon-512.png','./vendor/leaflet.js','./vendor/leaflet.css','./accessibility.html','./privacy.html','./terms.html','./credits.html','./legal.css'];
 // MapLibre files are big (about 370 KB gzipped) and only the vector topo basemap needs them, so they are not part of the install-time shell. They are cached on first use, cache-first, in a cache named by the library version (kept across app version bumps).
 const V='flood-vendor-maplibre-5.24.1';
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -20,7 +20,18 @@ self.addEventListener('fetch',e=>{
   e.respondWith(caches.open(V).then(c=>c.match(e.request).then(h=>h||fetch(e.request).then(r=>{if(r.ok)c.put(e.request,r.clone());return r}))));
   return;
  }
- e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request)));
+ // ?v= and ?refresh= are the map refresh button. Fetch them with no-store and do not keep that response.
+ const fresh=url.searchParams.has('v')||url.searchParams.has('refresh');
+ e.respondWith(fetch(e.request,{cache:fresh?'no-store':'no-cache'}).then(r=>{
+  if(!fresh){const k=r.clone();caches.open(C).then(c=>c.put(e.request,k));}
+  return r;
+ }).catch(()=>{
+  if(!fresh)return caches.match(e.request);
+  const plain=new URL(url.href);
+  plain.searchParams.delete('v');
+  plain.searchParams.delete('refresh');
+  return caches.match(plain.href);
+ }));
 });
 self.addEventListener('push',e=>{
  let title='התראת שיטפון',body='';
