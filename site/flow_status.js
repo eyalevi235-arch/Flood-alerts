@@ -342,7 +342,8 @@
   }
 
   function jget(p, d) {
-    return fetch(p, {cache: 'no-cache'}).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).catch(function () { return d; });
+    var url = (window.FloodData && FloodData.bust) ? FloodData.bust(p) : p;
+    return fetch(url, {cache: window.FLOOD_REFRESH ? 'no-store' : 'no-cache'}).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).catch(function () { return d; });
   }
 
   function loadFlowStatus(cfg) {
