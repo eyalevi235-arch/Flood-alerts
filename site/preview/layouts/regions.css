@@ -1,36 +1,83 @@
-/* Layout: regions — choose a landscape first, then the map of that area. */
+/* Regions: choose a landscape, then the ordinary tab bar. */
+html[data-layout="regions"]:not([data-theme]){
+ --preview-paper:#f3f6f8; --preview-ink:#123; --preview-muted:#51606f;
+ --preview-accent:#0b4f6c; --preview-line:#ccd; --preview-panel:#fff;
+}
 html[data-layout="regions"] #preview-regions{
- position:fixed;inset:0;z-index:1100;overflow:auto;
- background:var(--preview-paper,#f3f6f8);color:var(--preview-ink,#123);
- padding:20px 16px 96px;
+ position:fixed; inset:0; z-index:1100; overflow:auto;
+ background:var(--preview-paper); color:var(--preview-ink);
+ padding:0 0 28px;
 }
 html[data-layout="regions"] #preview-regions[hidden]{display:none}
-html[data-layout="regions"] #preview-regions h2{margin:6px 0 8px;font-size:1.55rem;line-height:1.25}
-html[data-layout="regions"] #preview-regions .region-lead{margin:0 0 16px;color:var(--preview-muted,#51606f)}
-html[data-layout="regions"] .region-grid{display:grid;gap:10px}
-html[data-layout="regions"] .region-card{
- display:block;width:100%;text-align:right;cursor:pointer;
- min-height:72px;padding:14px 14px 12px;font:inherit;
- border:1px solid var(--preview-line,#ccd);
- background:var(--preview-panel,#fff);color:inherit;
+html[data-layout="regions"] body.regions-open nav{display:none}
+html[data-layout="regions"] .regions-mast{
+ padding:28px 18px 20px;
+ background:var(--preview-header, var(--preview-accent));
+ color:#fff;
+ border-bottom:6px solid color-mix(in srgb, var(--preview-accent) 70%, #000);
 }
-html[data-layout="regions"] .region-card strong{display:block;font-size:1.15rem;margin-bottom:4px}
-html[data-layout="regions"] .region-card span{display:block;color:var(--preview-muted,#51606f);font-size:13px;line-height:1.35}
+html[data-layout="regions"] #preview-regions h2{
+ margin:0; font-size:1.9rem; line-height:1.15;
+}
+html[data-layout="regions"] .regions-lead{
+ margin:8px 0 0; opacity:.88; font-size:14px;
+}
+html[data-layout="regions"] .region-grid{
+ display:grid; gap:12px; padding:16px;
+}
+html[data-layout="regions"] .region-card{
+ display:grid; grid-template-columns:64px 1fr; gap:0; align-items:stretch;
+ width:100%; text-align:right; cursor:pointer;
+ min-height:96px; padding:0; font:inherit; overflow:hidden;
+ border:1px solid var(--preview-line);
+ background:var(--preview-panel); color:inherit;
+}
+html[data-layout="regions"] .region-mark{
+ width:64px; display:flex; align-items:center; justify-content:center;
+ background:var(--preview-accent); color:#fff; font-weight:800; font-size:18px;
+}
+html[data-layout="regions"] .region-mark[data-region="judea"]{background:#8a4b28}
+html[data-layout="regions"] .region-mark[data-region="deadsea"]{background:#1d6a78}
+html[data-layout="regions"] .region-mark[data-region="negev"]{background:#b56a2b}
+html[data-layout="regions"] .region-mark[data-region="north"]{background:#2f5d3a}
+html[data-layout="regions"] .region-mark[data-region="all"]{background:#0b4f6c}
+html[data-layout="regions"] .region-card > span:last-child{padding:16px 14px}
+html[data-layout="regions"] .region-card strong{display:block; font-size:1.28rem; margin-bottom:4px}
+html[data-layout="regions"] .region-card span span{display:block; color:var(--preview-muted); font-size:13px; line-height:1.35}
 html[data-layout="regions"] .region-switch{
- position:fixed;z-index:760;top:auto;bottom:118px;left:50%;transform:translateX(-50%);
- min-height:40px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;
- border:1px solid var(--preview-line,#ccd);
- background:var(--preview-panel,#fff);color:var(--preview-ink,#123);
+ position:fixed; z-index:760; bottom:118px; left:50%; transform:translateX(-50%);
+ min-height:44px; padding:8px 16px; font:inherit; font-weight:700; cursor:pointer;
+ border:1px solid var(--preview-line);
+ background:var(--preview-panel); color:var(--preview-ink);
 }
 html[data-layout="regions"] .region-switch[hidden]{display:none}
-html[data-layout="regions"] body.regions-open nav{z-index:1200}
+
+html[data-theme="canyon"][data-layout="regions"] .regions-mast{background:#3a2416; box-shadow:inset 0 -8px 0 #c4843a}
+html[data-theme="canyon"][data-layout="regions"] #preview-regions h2{font-family:"Frank Ruhl Libre",serif}
+html[data-theme="canyon"][data-layout="regions"] .region-card{border:0; border-inline-start:7px solid #8a3b1e}
+html[data-theme="canyon"][data-layout="regions"] .region-mark{background:#8a3b1e; border-radius:0}
+html[data-theme="night"][data-layout="regions"] .regions-mast{background:#0b0a09; border-bottom:2px solid #e08a3c}
+html[data-theme="night"][data-layout="regions"] .region-card{background:#1c1916; border-color:#e08a3c}
+html[data-theme="night"][data-layout="regions"] .region-mark{background:#e08a3c; color:#1a120c; border-radius:0}
+html[data-theme="trail"][data-layout="regions"] .regions-mast{background:#1f6a3a; border-bottom:8px solid #f0c43a}
+html[data-theme="trail"][data-layout="regions"] .region-card{border:2px solid #1c2a18; box-shadow:4px 4px 0 #1f6a3a}
+html[data-theme="trail"][data-layout="regions"] .region-mark{background:#f0c43a; color:#1c2a18; border:2px solid #1c2a18}
+html[data-theme="limestone"][data-layout="regions"] .regions-mast{background:#f3f0e8; color:#1c2422; border-bottom:1px solid #cfc6b6}
+html[data-theme="limestone"][data-layout="regions"] #preview-regions h2{font-family:"Bellefair",serif; font-weight:400}
+html[data-theme="limestone"][data-layout="regions"] .region-card{border:0; border-bottom:1px solid #cfc6b6; background:transparent}
+html[data-theme="limestone"][data-layout="regions"] .region-mark{background:transparent; color:#1f4f4a; border:0}
+html[data-theme="limestone"][data-layout="regions"] .region-mark b{
+ width:42px; height:42px; border:1px solid #1f4f4a; border-radius:50%;
+ display:flex; align-items:center; justify-content:center;
+}
+
 @media (min-width:800px){
- html[data-layout="regions"] .region-grid{grid-template-columns:1fr 1fr;max-width:820px}
+ html[data-layout="regions"] .region-grid{grid-template-columns:1fr 1fr; max-width:880px; margin:0 auto}
 }
 @media (prefers-reduced-motion:no-preference){
- html[data-layout="regions"] #preview-regions:not([hidden]){animation:region-in .28s ease}
+ html[data-layout="regions"] #preview-regions:not([hidden]){animation:region-in .25s ease}
 }
-@keyframes region-in{from{opacity:.75}to{opacity:1}}
+@keyframes region-in{from{opacity:.72} to{opacity:1}}
 @media (prefers-reduced-motion:reduce){
  html[data-layout="regions"] #preview-regions{animation:none}
 }

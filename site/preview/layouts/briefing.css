@@ -1,49 +1,89 @@
-/* Layout: briefing — textual situation first; the map is a later step. */
+/* Briefing: situation first. One navigation model on the briefing dock. */
+html[data-layout="briefing"]:not([data-theme]){
+ --preview-paper:#f3f6f8; --preview-ink:#123; --preview-muted:#51606f;
+ --preview-accent:#0b4f6c; --preview-line:#ccd; --preview-panel:#fff;
+}
 html[data-layout="briefing"] #preview-briefing{
- position:fixed;inset:0;z-index:1100;overflow:auto;
- background:var(--preview-paper,#f3f6f8);color:var(--preview-ink,#123);
- padding:18px 16px 96px;
+ position:fixed; inset:0; z-index:1100; overflow:auto;
+ background:var(--preview-paper); color:var(--preview-ink);
+ padding:0 0 88px;
+ font:inherit;
 }
 html[data-layout="briefing"] #preview-briefing[hidden]{display:none}
+html[data-layout="briefing"] .brief-mast{
+ padding:22px 18px 16px;
+ background:var(--preview-header, var(--preview-accent));
+ color:#fff;
+}
 html[data-layout="briefing"] #preview-briefing h2{
- font-size:1.6rem;margin:8px 0 6px;line-height:1.25;
+ margin:0 0 6px; font-size:1.85rem; line-height:1.15; color:inherit;
 }
 html[data-layout="briefing"] #preview-briefing .brief-kicker{
- margin:0;color:var(--preview-muted,#51606f);font-size:13px;
+ margin:0; color:inherit; opacity:.86; font-size:13px;
+}
+html[data-layout="briefing"] #preview-briefing .brief-lead{
+ margin:0; padding:10px 18px; background:#f3b230; color:#3a2500; font-weight:700;
+}
+html[data-layout="briefing"] #preview-briefing .brief-lead[hidden]{display:none}
+html[data-layout="briefing"] #preview-briefing .brief-status{
+ margin:0; padding:14px 18px 4px; color:var(--preview-muted); font-size:14px; font-weight:700;
 }
 html[data-layout="briefing"] #preview-briefing .brief-block{
- margin:16px 0;padding:12px 0;border-top:1px solid var(--preview-line,#ccd);
+ margin:0; padding:14px 18px 8px;
 }
-html[data-layout="briefing"] #preview-briefing .brief-actions{
- display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;
+html[data-layout="briefing"] #preview-briefing h3{
+ margin:0 0 10px; font-size:1.12rem; color:var(--preview-ink);
+ padding-bottom:6px; border-bottom:2px solid var(--preview-accent);
 }
-html[data-layout="briefing"] #preview-briefing .brief-actions button{
- min-height:44px;font:inherit;font-weight:700;padding:10px 14px;cursor:pointer;
- border:1px solid var(--preview-line,#ccd);
- background:var(--preview-panel,#fff);color:var(--preview-ink,#123);
+html[data-layout="briefing"] #preview-briefing .brief-list{display:flex; flex-direction:column; gap:8px}
+html[data-layout="briefing"] #preview-briefing .brief-row{
+ display:grid; grid-template-columns:28px 1fr auto; align-items:center; gap:10px; width:100%;
+ text-align:right; font:inherit; padding:12px 14px; min-height:52px;
+ border:1px solid var(--preview-line);
+ background:var(--preview-panel); color:inherit; cursor:pointer;
 }
-html[data-layout="briefing"] #preview-briefing .brief-actions .brief-primary{
- background:var(--preview-accent,#0b4f6c);color:#fff;border-color:transparent;
+html[data-layout="briefing"] #preview-briefing .brief-row em{
+ font-style:normal; font-weight:800; color:var(--preview-accent); font-size:13px;
 }
-html[data-layout="briefing"] #preview-briefing .brief-list{display:flex;flex-direction:column;gap:6px}
-html[data-layout="briefing"] #preview-briefing .brief-list button{
- display:flex;justify-content:space-between;gap:10px;width:100%;
- text-align:right;font:inherit;padding:10px 8px;cursor:pointer;
- border:0;border-bottom:1px solid var(--preview-line,#e4e8ec);
- background:transparent;color:inherit;min-height:44px;
+html[data-layout="briefing"] #preview-briefing .brief-row strong{
+ color:var(--preview-accent); font-size:1.08rem;
 }
-html[data-layout="briefing"] body.briefing-open nav{z-index:1200}
+html[data-layout="briefing"] body.briefing-open nav{display:none}
+html[data-layout="briefing"] .brief-dock{
+ position:fixed; z-index:1200; left:0; right:0; bottom:0;
+ display:flex; gap:0; min-height:62px;
+ background:var(--preview-panel); border-top:2px solid var(--preview-accent);
+}
+html[data-layout="briefing"] .brief-dock[hidden]{display:none}
+html[data-layout="briefing"] .brief-dock button{
+ flex:1; border:0; background:transparent; color:var(--preview-ink);
+ font:inherit; font-size:13px; font-weight:700; cursor:pointer; min-height:58px;
+}
+html[data-layout="briefing"] .brief-dock button.on{color:var(--preview-accent); box-shadow:inset 0 3px 0 var(--preview-accent)}
 html[data-layout="briefing"] .brief-reopen{
- position:fixed;z-index:760;top:auto;bottom:70px;left:10px;
- min-height:40px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;
- border:1px solid var(--preview-line,#ccd);
- background:var(--preview-panel,#fff);color:var(--preview-ink,#123);
+ position:fixed; z-index:760; bottom:70px; left:12px;
+ min-height:44px; padding:8px 14px; font:inherit; font-weight:700; cursor:pointer;
+ border:1px solid var(--preview-line);
+ background:var(--preview-panel); color:var(--preview-ink);
 }
 html[data-layout="briefing"] .brief-reopen[hidden]{display:none}
+
+html[data-theme="canyon"][data-layout="briefing"] .brief-mast{background:#3a2416; box-shadow:inset 0 -8px 0 #c4843a}
+html[data-theme="canyon"][data-layout="briefing"] #preview-briefing h2{font-family:"Frank Ruhl Libre",serif}
+html[data-theme="canyon"][data-layout="briefing"] .brief-row{border:0; border-inline-start:6px solid #8a3b1e}
+html[data-theme="night"][data-layout="briefing"] .brief-mast{background:#0b0a09; color:#f4efe6; border-bottom:2px solid #e08a3c}
+html[data-theme="night"][data-layout="briefing"] .brief-dock{background:#0b0a09; border-color:#e08a3c}
+html[data-theme="night"][data-layout="briefing"] .brief-row{background:#1c1916; border-color:#e08a3c}
+html[data-theme="trail"][data-layout="briefing"] .brief-mast{background:#1f6a3a; border-bottom:8px solid #f0c43a}
+html[data-theme="trail"][data-layout="briefing"] .brief-row{border:2px solid #1c2a18; box-shadow:3px 3px 0 #1f6a3a}
+html[data-theme="limestone"][data-layout="briefing"] .brief-mast{background:#f3f0e8; color:#1c2422; border-bottom:1px solid #cfc6b6}
+html[data-theme="limestone"][data-layout="briefing"] #preview-briefing h2{font-family:"Bellefair",serif; font-weight:400}
+html[data-theme="limestone"][data-layout="briefing"] .brief-row{border:0; border-bottom:1px solid #cfc6b6; background:transparent}
+
 @media (prefers-reduced-motion:no-preference){
- html[data-layout="briefing"] #preview-briefing:not([hidden]){animation:brief-in .3s ease}
+ html[data-layout="briefing"] #preview-briefing:not([hidden]){animation:brief-in .28s ease}
 }
-@keyframes brief-in{from{opacity:.7}to{opacity:1}}
+@keyframes brief-in{from{opacity:.7} to{opacity:1}}
 @media (prefers-reduced-motion:reduce){
  html[data-layout="briefing"] #preview-briefing{animation:none}
 }

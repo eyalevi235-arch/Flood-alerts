@@ -1,0 +1,122 @@
+/* Trail signs: enamel boards, diamond blazes, cream ground. */
+@font-face{font-family:"Suez One";src:url("../fonts/SuezOne-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Alef";src:url("../fonts/Alef-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Alef";src:url("../fonts/Alef-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
+
+html[data-theme="trail"]{
+ --preview-paper:#f4f0e4; --preview-ink:#1c2a18; --preview-muted:#3e4c38;
+ --preview-accent:#1f6a3a; --preview-line:#1c2a18; --preview-panel:#fffdf6; --preview-header:#1f6a3a;
+ --preview-radius:0; --preview-btn-radius:0;
+}
+html[data-theme="trail"] body{
+ font-family:"Alef","Noto Sans Hebrew",sans-serif;
+ background:#f4f0e4; color:#1c2a18;
+}
+html[data-theme="trail"] header{
+ background:#1f6a3a; color:#fffdf6;
+ padding:12px 14px;
+ border-bottom:10px solid #f0c43a;
+}
+html[data-theme="trail"] header h1{
+ font-family:"Suez One",serif; font-weight:400; font-size:1.38rem;
+}
+html[data-theme="trail"] header h1 span{display:none}
+html[data-theme="trail"] header h1::before{
+ content:""; display:inline-block; width:14px; height:14px; margin-inline-end:8px;
+ background:#f0c43a; transform:rotate(45deg); vertical-align:middle;
+}
+html[data-theme="trail"] header .ui-chip-ims{
+ color:#1c2a18; border:2px solid #1c2a18; border-radius:0; background:#f0c43a;
+ width:auto; padding:0 8px; font-size:0;
+}
+html[data-theme="trail"] header .ui-chip-ims::after{content:"מקור"; font-size:11px; font-weight:800}
+html[data-theme="trail"] .ims-credit{background:#fffdf6; color:#1c2a18; border-bottom:2px solid #1c2a18}
+html[data-theme="trail"] .ims-credit a{color:#1f6a3a}
+html[data-theme="trail"] .radar-off-banner{background:#f0c43a; color:#1c2a18; border-bottom:2px solid #1c2a18}
+html[data-theme="trail"] main{background:#f4f0e4}
+html[data-theme="trail"] #p-map.on{padding:8px; background:#1f6a3a}
+html[data-theme="trail"] #map{inset:8px; box-shadow:0 0 0 3px #1c2a18}
+html[data-theme="trail"] .leaflet-tile-pane,
+html[data-theme="trail"] .leaflet-gl-layer{filter:saturate(.88) contrast(1.05)}
+html[data-theme="trail"] nav{
+ height:78px; background:#fffdf6; border-top:3px solid #1c2a18; gap:4px; padding:6px 4px;
+}
+html[data-theme="trail"] nav button{
+ color:#1c2a18; font-weight:700; font-size:11px;
+ border:2px solid #1c2a18; margin:0 2px; background:#fffdf6;
+}
+html[data-theme="trail"] nav button b{display:none}
+html[data-theme="trail"] nav button::before{
+ content:""; display:block; width:9px; height:9px; margin:0 auto 3px;
+ background:#1f6a3a; transform:rotate(45deg);
+}
+html[data-theme="trail"] nav button.on{background:#1f6a3a; color:#fffdf6; border-color:#1c2a18; border-top-width:2px}
+html[data-theme="trail"] nav button.on::before{background:#f0c43a}
+html[data-theme="trail"] body:not(.ui-ready) main,
+html[data-theme="trail"] body.hid-legal main{margin-bottom:78px}
+html[data-theme="trail"] main{margin-bottom:126px}
+html[data-theme="trail"] .legal{bottom:78px; background:#fffdf6; color:#1c2a18; border-top:2px solid #1c2a18}
+html[data-theme="trail"] .page{padding:14px 12px}
+html[data-theme="trail"] .card{
+ background:#fffdf6; border:2px solid #1c2a18; border-radius:0;
+ box-shadow:4px 4px 0 #1f6a3a; margin-bottom:14px;
+}
+html[data-theme="trail"] .card h2,html[data-theme="trail"] .card h3{font-family:"Suez One",serif; font-weight:400}
+html[data-theme="trail"] .muted{color:#3e4c38}
+html[data-theme="trail"] .btn{
+ background:#1f6a3a; border-radius:0; border:2px solid #1c2a18; box-shadow:3px 3px 0 #1c2a18;
+}
+html[data-theme="trail"] .btn.alt{background:#fffdf6; color:#1c2a18}
+html[data-theme="trail"] .search,html[data-theme="trail"] textarea,html[data-theme="trail"] select,
+html[data-theme="trail"] .field input,html[data-theme="trail"] .stream-input,html[data-theme="trail"] #editor-pass{
+ border:2px solid #1c2a18; border-radius:0; background:#fffdf6; color:#1c2a18;
+}
+html[data-theme="trail"] .chip{background:#fffdf6; border:2px solid #1c2a18; border-radius:0}
+html[data-theme="trail"] .legend,html[data-theme="trail"] .ctl,html[data-theme="trail"] .hot,html[data-theme="trail"] .eta-panel{
+ background:#fffdf6; border:2px solid #1c2a18; border-radius:0; box-shadow:3px 3px 0 #1f6a3a;
+}
+html[data-theme="trail"] .ui-chip{
+ background:#f0c43a; color:#1c2a18; border:2px solid #1c2a18; border-radius:0; box-shadow:none;
+ font-weight:800; font-size:0; min-width:44px; min-height:34px; padding:6px 8px;
+}
+html[data-theme="trail"] .ui-chip-ctl::after{content:"שכבות"; font-size:12px}
+html[data-theme="trail"] .ui-chip-legend::after{content:"מקרא"; font-size:12px}
+html[data-theme="trail"] .ui-chip-hot::after{content:"סיכון"; font-size:12px}
+html[data-theme="trail"] .ui-chip-eta::after{content:"הגעה"; font-size:12px}
+html[data-theme="trail"] .ui-chip-legal{left:10px; right:auto; bottom:92px}
+html[data-theme="trail"] .ui-chip-legal::after{content:"מידע"; font-size:11px}
+html[data-theme="trail"] .ui-chip-attr::after{content:"©"; font-size:12px}
+html[data-theme="trail"] .ui-x{background:#1c2a18; color:#fffdf6; border-radius:0}
+html[data-theme="trail"] .refresh-ctl{right:16px; top:16px}
+html[data-theme="trail"] .ui-chip-ctl{right:64px; top:16px}
+html[data-theme="trail"] .ui-chip-hot{left:16px; top:16px}
+html[data-theme="trail"] .ui-chip-eta{left:78px; top:16px}
+html[data-theme="trail"] .refresh-ctl,html[data-theme="trail"] .locate-ctl a.locate-btn,html[data-theme="trail"] .leaflet-bar a{
+ background:#fffdf6; color:#1c2a18; border:2px solid #1c2a18; border-radius:0; box-shadow:2px 2px 0 #1f6a3a;
+}
+html[data-theme="trail"] .leaflet-bar{border:0; box-shadow:none}
+html[data-theme="trail"] .locate-ctl a.locate-btn.on{background:#1f6a3a; color:#fffdf6}
+html[data-theme="trail"] .legal a,html[data-theme="trail"] .legal-links a{color:#1f6a3a}
+html[data-theme="trail"] .gate{background:#1c2a18cc}
+html[data-theme="trail"] .leaflet-popup-content-wrapper,html[data-theme="trail"] .leaflet-popup-tip{
+ background:#fffdf6; color:#1c2a18; border-radius:0; border:2px solid #1c2a18; box-shadow:4px 4px 0 #1f6a3a;
+}
+html[data-theme="trail"] .tap-icons{background:#f4f0e4; border:2px solid #1c2a18; border-radius:0}
+html[data-theme="trail"] .tap-icon-svg svg{stroke:#1f6a3a}
+html[data-theme="trail"] .map-toast{background:#1f6a3a; border-radius:0; border:2px solid #1c2a18}
+html[data-theme="trail"] a:focus-visible,html[data-theme="trail"] button:focus-visible,
+html[data-theme="trail"] input:focus-visible,html[data-theme="trail"] select:focus-visible{outline-color:#1f6a3a}
+@media (max-width:599px){
+ html[data-theme="trail"] nav{height:80px}
+ html[data-theme="trail"] #p-map.on{padding:5px}
+ html[data-theme="trail"] #map{inset:5px}
+ html[data-theme="trail"] .refresh-ctl{right:10px; top:10px}
+ html[data-theme="trail"] .ui-chip-ctl{right:54px; top:10px}
+}
+@media (prefers-reduced-motion:no-preference){
+ html[data-theme="trail"] .card{transition:transform .18s ease}
+ html[data-theme="trail"] nav button.on{transform:translateY(-2px)}
+}
+@media (prefers-reduced-motion:reduce){
+ html[data-theme="trail"] .card,html[data-theme="trail"] nav button.on{transition:none; transform:none}
+}
