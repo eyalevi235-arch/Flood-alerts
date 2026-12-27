@@ -1,0 +1,118 @@
+/* Theme: night — desert night watch. Charcoal ground, moonlit type, ember marks.
+   Loaded only when ?theme=night. Stream risk colors stay on the map strokes. */
+@font-face{font-family:"Secular One";src:url("../fonts/SecularOne-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Heebo";src:url("../fonts/Heebo.ttf") format("truetype");font-weight:100 900;font-display:swap}
+
+html[data-theme="night"]{
+ --preview-paper:#161411;
+ --preview-ink:#f3efe6;
+ --preview-muted:#c9c0b2;
+ --preview-accent:#e08a3c;
+ --preview-line:#3a342c;
+ --preview-panel:#211e1a;
+ --preview-header:#0e0d0b;
+}
+html[data-theme="night"] body{
+ font-family:"Heebo","Noto Sans Hebrew",sans-serif;
+ background:#12100e;
+ color:var(--preview-ink);
+}
+html[data-theme="night"] header{
+ background:#0e0d0b;
+ color:#f3efe6;
+ border-bottom:1px solid #3a342c;
+ padding:12px 16px;
+}
+html[data-theme="night"] header h1{
+ font-family:"Secular One","Noto Sans Hebrew",sans-serif;
+ font-weight:400;
+ font-size:1.25rem;
+}
+html[data-theme="night"] header h1 span{display:none}
+html[data-theme="night"] header small{color:#e08a3c;opacity:1}
+html[data-theme="night"] header .ui-chip-ims{color:#f3efe6;border-color:#6a5e50}
+html[data-theme="night"] .ims-credit{background:#1b1814;color:#d9d0c2;border-bottom:1px solid #3a342c}
+html[data-theme="night"] .ims-credit a{color:#f0c48a}
+html[data-theme="night"] .radar-off-banner{background:#8a5a12;color:#fff6e4;border-bottom-color:#c4892a}
+html[data-theme="night"] main{background:#12100e}
+html[data-theme="night"] .page{background:#12100e}
+html[data-theme="night"] nav{
+ background:#0e0d0b;
+ border-top:1px solid #3a342c;
+ height:60px;
+}
+html[data-theme="night"] nav button{color:#c9c0b2}
+html[data-theme="night"] nav button.on{color:#f3efe6;border-top-color:#e08a3c}
+html[data-theme="night"] .card{
+ background:#211e1a;
+ color:#f3efe6;
+ border:1px solid #3a342c;
+ border-radius:0;
+ box-shadow:none;
+}
+html[data-theme="night"] .card h2,html[data-theme="night"] .card h3{
+ font-family:"Secular One","Noto Sans Hebrew",sans-serif;
+ font-weight:400;
+ color:#f3efe6;
+}
+html[data-theme="night"] .muted{color:#c9c0b2}
+html[data-theme="night"] .btn{background:#e08a3c;color:#1a120c;border-radius:0;font-weight:700}
+html[data-theme="night"] .btn.alt{background:#3a342c;color:#f3efe6}
+html[data-theme="night"] .search,html[data-theme="night"] textarea,html[data-theme="night"] select,html[data-theme="night"] .field input,html[data-theme="night"] .stream-input,html[data-theme="night"] #editor-pass{
+ background:#161411;color:#f3efe6;border:1px solid #5a5046;border-radius:0
+}
+html[data-theme="night"] .chip{background:#2c2822;color:#f3efe6;border-radius:0}
+html[data-theme="night"] .chip button.unsub{background:#161411;color:#f0c48a;border-radius:0}
+html[data-theme="night"] .legend,html[data-theme="night"] .ctl,html[data-theme="night"] .hot,html[data-theme="night"] .eta-panel{
+ background:#211e1a;
+ color:#f3efe6;
+ border:1px solid #5a5046;
+ border-radius:0;
+}
+html[data-theme="night"] .ctl .muted,html[data-theme="night"] .legend{color:#e8e0d4}
+html[data-theme="night"] .ui-chip{background:#211e1a;color:#f0c48a;border:1px solid #5a5046;border-radius:0;box-shadow:none}
+html[data-theme="night"] .ui-x{background:#3a342c;color:#f3efe6;border-radius:0}
+html[data-theme="night"] .refresh-ctl,html[data-theme="night"] .locate-ctl a.locate-btn{
+ background:#211e1a;color:#f0c48a;border:1px solid #5a5046;border-radius:0;box-shadow:none
+}
+html[data-theme="night"] .locate-ctl a.locate-btn.on{background:#e08a3c;color:#1a120c}
+html[data-theme="night"] .legal{background:#1b1814;color:#d9d0c2}
+html[data-theme="night"] .legal a,html[data-theme="night"] .legal-links a{color:#f0c48a}
+html[data-theme="night"] .gate{background:#000c}
+html[data-theme="night"] .gate .card{background:#211e1a;color:#f3efe6}
+html[data-theme="night"] .leaflet-container{background:#1a1814}
+html[data-theme="night"] .leaflet-popup-content-wrapper,html[data-theme="night"] .leaflet-popup-tip{background:#211e1a;color:#f3efe6;border-radius:0}
+html[data-theme="night"] .leaflet-popup-content .muted,html[data-theme="night"] .coverage-note,html[data-theme="night"] .tap-radar-role{color:#c9c0b2}
+html[data-theme="night"] .tap-icons{background:#161411;border-color:#5a5046;border-radius:0}
+html[data-theme="night"] .tap-icon{color:#f3efe6}
+html[data-theme="night"] .tap-icon-k{color:#c9c0b2}
+html[data-theme="night"] .tap-icon-svg svg{stroke:#f0c48a}
+html[data-theme="night"] .hot-item,html[data-theme="night"] .eta-item{color:#f3efe6;border-top-color:#3a342c}
+html[data-theme="night"] .eta-item-when{color:#e8e0d4}
+html[data-theme="night"] .al{border-right-color:#8a8074}
+html[data-theme="night"] .al.hi{background:#3a221c;border-color:#e07060}
+html[data-theme="night"] .al.mid{border-color:#e08a3c}
+html[data-theme="night"] td,html[data-theme="night"] th{border-bottom-color:#3a342c}
+html[data-theme="night"] fieldset{border-color:#5a5046}
+html[data-theme="night"] .star{color:#c9c0b2}
+html[data-theme="night"] .star.on{color:#e0b040}
+html[data-theme="night"] a:focus-visible,html[data-theme="night"] button:focus-visible,html[data-theme="night"] input:focus-visible,html[data-theme="night"] select:focus-visible,html[data-theme="night"] textarea:focus-visible{
+ outline-color:#f0c48a;box-shadow:0 0 0 2px #12100e
+}
+html[data-theme="night"] .skip{background:#211e1a;color:#f0c48a;border-color:#f0c48a}
+html[data-theme="night"] .map-toast{background:#f3efe6;color:#161411;border-radius:0}
+html[data-theme="night"] .editor-row{color:#f3efe6}
+html[data-theme="night"] .editor-row:hover,html[data-theme="night"] .editor-row:focus-visible{background:#2c2822}
+html[data-theme="night"] .tap-forecast-only{background:#3a3018;color:#f3e0a8;border-color:#c4a04a}
+html[data-theme="night"] .weak-mon-tag{color:#c9c0b2}
+html[data-theme="night"] .eta-line{color:#f3efe6}
+html[data-theme="night"] .eta-line.eta-past,html[data-theme="night"] .eta-line.eta-maybe{color:#c9c0b2}
+html[data-theme="night"] .leaflet-control-attribution{background:#211e1acc;color:#d9d0c2}
+html[data-theme="night"] .leaflet-bar a{background:#211e1a;color:#f3efe6;border-color:#5a5046}
+@media (prefers-reduced-motion:no-preference){
+ html[data-theme="night"] nav button.on{animation:night-ember 2.8s ease-in-out infinite}
+}
+@keyframes night-ember{0%,100%{box-shadow:inset 0 3px 0 #e08a3c}50%{box-shadow:inset 0 3px 0 #f0c48a}}
+@media (prefers-reduced-motion:reduce){
+ html[data-theme="night"] nav button.on{animation:none}
+}

@@ -1,0 +1,108 @@
+/* Theme: limestone — pale Judean stone, well-water teal, quiet type.
+   Loaded only when ?theme=limestone. */
+@font-face{font-family:"Bellefair";src:url("../fonts/Bellefair-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Miriam Libre";src:url("../fonts/MiriamLibre.ttf") format("truetype");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Suez One";src:url("../fonts/SuezOne-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+
+html[data-theme="limestone"]{
+ --preview-paper:#ece8e0;
+ --preview-ink:#1c2422;
+ --preview-muted:#4e5854;
+ --preview-accent:#1f4f4a;
+ --preview-line:#c9c2b4;
+ --preview-panel:#f7f4ee;
+ --preview-header:#f7f4ee;
+}
+html[data-theme="limestone"] body{
+ font-family:"Miriam Libre","Noto Sans Hebrew",sans-serif;
+ background:#e7e2d8;
+ color:var(--preview-ink);
+}
+html[data-theme="limestone"] header{
+ background:#f7f4ee;
+ color:#1c2422;
+ border-bottom:1px solid #c9c2b4;
+ padding:16px 18px 12px;
+ font-weight:400;
+}
+html[data-theme="limestone"] header h1{
+ font-family:"Bellefair","Noto Serif Hebrew",serif;
+ font-weight:400;
+ font-size:1.7rem;
+ letter-spacing:.04em;
+}
+html[data-theme="limestone"] header h1 span{display:none}
+html[data-theme="limestone"] header small{color:#1f4f4a;opacity:1}
+html[data-theme="limestone"] header .ui-chip-ims{color:#1f4f4a;border-color:#1f4f4a}
+html[data-theme="limestone"] .ims-credit{background:#f3efe7;color:#1c2422;border-bottom:1px solid #c9c2b4}
+html[data-theme="limestone"] .ims-credit a{color:#1f4f4a}
+html[data-theme="limestone"] .radar-off-banner{background:#efe0b4;color:#3a2c08}
+html[data-theme="limestone"] main{background:#e7e2d8}
+html[data-theme="limestone"] .page{padding:18px 16px}
+html[data-theme="limestone"] nav{
+ background:#f7f4ee;
+ border-top:1px solid #c9c2b4;
+ height:56px;
+}
+html[data-theme="limestone"] nav button{color:#4e5854;font-size:12px;letter-spacing:.03em}
+html[data-theme="limestone"] nav button b{display:none}
+html[data-theme="limestone"] nav button.on{
+ color:#1f4f4a;border-top:0;font-weight:700;
+ box-shadow:inset 0 -2px 0 #1f4f4a;
+}
+html[data-theme="limestone"] .card{
+ background:#f7f4ee;
+ border-radius:0;
+ border:0;
+ border-bottom:1px solid #c9c2b4;
+ box-shadow:none;
+ padding:16px 4px 18px;
+ margin-bottom:4px;
+}
+html[data-theme="limestone"] .card h2,html[data-theme="limestone"] .card h3{
+ font-family:"Suez One","Noto Serif Hebrew",serif;
+ font-weight:400;
+ color:#1c2422;
+}
+html[data-theme="limestone"] .muted{color:#4e5854}
+html[data-theme="limestone"] .btn{background:#1f4f4a;border-radius:0;padding:10px 16px}
+html[data-theme="limestone"] .btn.alt{background:#5c6560}
+html[data-theme="limestone"] .search,html[data-theme="limestone"] textarea,html[data-theme="limestone"] select,html[data-theme="limestone"] .field input,html[data-theme="limestone"] .stream-input,html[data-theme="limestone"] #editor-pass{
+ border:0;border-bottom:1px solid #8d8678;border-radius:0;background:transparent;color:#1c2422
+}
+html[data-theme="limestone"] .chip{background:#e7e2d8;border-radius:0}
+html[data-theme="limestone"] .legend,html[data-theme="limestone"] .ctl,html[data-theme="limestone"] .hot,html[data-theme="limestone"] .eta-panel{
+ background:#f7f4ee;
+ border:1px solid #c9c2b4;
+ border-radius:0;
+ box-shadow:none;
+}
+html[data-theme="limestone"] .ui-chip{background:#f7f4ee;color:#1f4f4a;border:1px solid #c9c2b4;border-radius:0;box-shadow:none}
+html[data-theme="limestone"] .refresh-ctl,html[data-theme="limestone"] .locate-ctl a.locate-btn{
+ background:#f7f4ee;color:#1f4f4a;border:1px solid #c9c2b4;border-radius:0;box-shadow:none
+}
+html[data-theme="limestone"] .locate-ctl a.locate-btn.on{background:#1f4f4a;color:#f7f4ee}
+html[data-theme="limestone"] .legal{background:#f3efe7;color:#1c2422}
+html[data-theme="limestone"] .legal a,html[data-theme="limestone"] .legal-links a{color:#1f4f4a}
+html[data-theme="limestone"] .gate{background:#1c2422b3}
+html[data-theme="limestone"] .gate .card{border:1px solid #c9c2b4;padding:16px;background:#f7f4ee}
+html[data-theme="limestone"] .leaflet-popup-content-wrapper,html[data-theme="limestone"] .leaflet-popup-tip{background:#f7f4ee;color:#1c2422;border-radius:0;box-shadow:none;border:1px solid #c9c2b4}
+html[data-theme="limestone"] .tap-icons{background:#ece8e0;border-color:#c9c2b4;border-radius:0}
+html[data-theme="limestone"] .tap-icon-svg svg{stroke:#1f4f4a}
+html[data-theme="limestone"] #p-map{margin:10px;outline:1px solid #c9c2b4;background:#f7f4ee}
+html[data-theme="limestone"] a:focus-visible,html[data-theme="limestone"] button:focus-visible,html[data-theme="limestone"] input:focus-visible,html[data-theme="limestone"] select:focus-visible,html[data-theme="limestone"] textarea:focus-visible{outline-color:#1f4f4a}
+html[data-theme="limestone"] .skip{color:#1f4f4a;border-color:#1f4f4a}
+html[data-theme="limestone"] .map-toast{background:#1f4f4a;border-radius:0}
+@media (max-width:599px){
+ html[data-theme="limestone"] header h1{font-size:1.35rem}
+ html[data-theme="limestone"] #p-map{margin:0;outline:0}
+}
+@media (min-width:800px){
+ html[data-theme="limestone"] nav button{font-size:14px;padding-top:10px}
+}
+@media (prefers-reduced-motion:no-preference){
+ html[data-theme="limestone"] nav button.on{transition:box-shadow .25s ease,color .25s ease}
+}
+@media (prefers-reduced-motion:reduce){
+ html[data-theme="limestone"] nav button.on{transition:none}
+}

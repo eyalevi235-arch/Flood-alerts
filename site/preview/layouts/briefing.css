@@ -1,0 +1,49 @@
+/* Layout: briefing — textual situation first; the map is a later step. */
+html[data-layout="briefing"] #preview-briefing{
+ position:fixed;inset:0;z-index:1100;overflow:auto;
+ background:var(--preview-paper,#f3f6f8);color:var(--preview-ink,#123);
+ padding:18px 16px 96px;
+}
+html[data-layout="briefing"] #preview-briefing[hidden]{display:none}
+html[data-layout="briefing"] #preview-briefing h2{
+ font-size:1.6rem;margin:8px 0 6px;line-height:1.25;
+}
+html[data-layout="briefing"] #preview-briefing .brief-kicker{
+ margin:0;color:var(--preview-muted,#51606f);font-size:13px;
+}
+html[data-layout="briefing"] #preview-briefing .brief-block{
+ margin:16px 0;padding:12px 0;border-top:1px solid var(--preview-line,#ccd);
+}
+html[data-layout="briefing"] #preview-briefing .brief-actions{
+ display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;
+}
+html[data-layout="briefing"] #preview-briefing .brief-actions button{
+ min-height:44px;font:inherit;font-weight:700;padding:10px 14px;cursor:pointer;
+ border:1px solid var(--preview-line,#ccd);
+ background:var(--preview-panel,#fff);color:var(--preview-ink,#123);
+}
+html[data-layout="briefing"] #preview-briefing .brief-actions .brief-primary{
+ background:var(--preview-accent,#0b4f6c);color:#fff;border-color:transparent;
+}
+html[data-layout="briefing"] #preview-briefing .brief-list{display:flex;flex-direction:column;gap:6px}
+html[data-layout="briefing"] #preview-briefing .brief-list button{
+ display:flex;justify-content:space-between;gap:10px;width:100%;
+ text-align:right;font:inherit;padding:10px 8px;cursor:pointer;
+ border:0;border-bottom:1px solid var(--preview-line,#e4e8ec);
+ background:transparent;color:inherit;min-height:44px;
+}
+html[data-layout="briefing"] body.briefing-open nav{z-index:1200}
+html[data-layout="briefing"] .brief-reopen{
+ position:fixed;z-index:760;top:auto;bottom:70px;left:10px;
+ min-height:40px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer;
+ border:1px solid var(--preview-line,#ccd);
+ background:var(--preview-panel,#fff);color:var(--preview-ink,#123);
+}
+html[data-layout="briefing"] .brief-reopen[hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){
+ html[data-layout="briefing"] #preview-briefing:not([hidden]){animation:brief-in .3s ease}
+}
+@keyframes brief-in{from{opacity:.7}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+ html[data-layout="briefing"] #preview-briefing{animation:none}
+}

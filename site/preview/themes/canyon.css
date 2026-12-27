@@ -1,0 +1,111 @@
+/* Theme: canyon — Judean Desert sandstone, ink, and a printed field plate.
+   Loaded only when ?theme=canyon. Does not recolor stream risk strokes. */
+@font-face{font-family:"Frank Ruhl Libre";src:url("../fonts/FrankRuhlLibre.ttf") format("truetype");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Assistant";src:url("../fonts/Assistant.ttf") format("truetype");font-weight:200 800;font-display:swap}
+
+html[data-theme="canyon"]{
+ --preview-paper:#f3ead8;
+ --preview-ink:#2a2118;
+ --preview-muted:#5c4e3e;
+ --preview-accent:#8a3d22;
+ --preview-line:#cbb89a;
+ --preview-panel:#f7f0e2;
+ --preview-header:#3f2a1c;
+}
+html[data-theme="canyon"] body{
+ font-family:"Assistant","Noto Sans Hebrew",sans-serif;
+ background:
+  radial-gradient(1200px 500px at 100% 0,#e7d3b0 0,transparent 55%),
+  linear-gradient(#f6efe2,#efe3cc);
+ color:var(--preview-ink);
+}
+html[data-theme="canyon"] header{
+ background:var(--preview-header);
+ color:#f6efe2;
+ padding:14px 16px 12px;
+ border-bottom:4px solid #c4843a;
+ box-shadow:none;
+}
+html[data-theme="canyon"] header h1{
+ font-family:"Frank Ruhl Libre","Noto Serif Hebrew",serif;
+ font-weight:700;
+ font-size:1.35rem;
+ letter-spacing:.01em;
+}
+html[data-theme="canyon"] header h1 span{display:none}
+html[data-theme="canyon"] header small{color:#f0d7b0;opacity:1}
+html[data-theme="canyon"] .ims-credit{background:#eadcc4;color:#3d2e20;border-bottom:1px solid #cbb89a}
+html[data-theme="canyon"] .ims-credit a{color:#6b2e16}
+html[data-theme="canyon"] .radar-off-banner{background:#e2b15a;color:#3a2500;border-bottom-color:#b8862e}
+html[data-theme="canyon"] main{background:transparent}
+html[data-theme="canyon"] .page{padding:16px 14px 20px}
+html[data-theme="canyon"] nav{
+ background:#f7f0e2;
+ border-top:1px solid #cbb89a;
+ height:62px;
+}
+html[data-theme="canyon"] nav button{color:#5c4e3e;font-family:"Assistant",sans-serif;font-size:12px}
+html[data-theme="canyon"] nav button.on{color:#6b2e16;border-top:0;box-shadow:inset 0 3px 0 #8a3d22;font-weight:700}
+html[data-theme="canyon"] .card{
+ background:var(--preview-panel);
+ border-radius:2px;
+ border:1px solid #d7c4a4;
+ box-shadow:none;
+ padding:14px 14px 12px;
+}
+html[data-theme="canyon"] .card h2,html[data-theme="canyon"] .card h3{
+ font-family:"Frank Ruhl Libre","Noto Serif Hebrew",serif;
+ font-weight:700;
+ color:#3f2a1c;
+}
+html[data-theme="canyon"] .muted{color:var(--preview-muted)}
+html[data-theme="canyon"] .btn{background:#6b2e16;border-radius:2px;font-family:inherit}
+html[data-theme="canyon"] .btn.alt{background:#5c4e3e}
+html[data-theme="canyon"] .search,html[data-theme="canyon"] textarea,html[data-theme="canyon"] select,html[data-theme="canyon"] .field input,html[data-theme="canyon"] .stream-input,html[data-theme="canyon"] #editor-pass{
+ border:1px solid #cbb89a;border-radius:2px;background:#fffaf1;color:var(--preview-ink)
+}
+html[data-theme="canyon"] .chip{background:#eadcc4;border-radius:2px}
+html[data-theme="canyon"] .chip button.unsub{background:#fffaf1;color:#6b2e16;border-radius:2px}
+html[data-theme="canyon"] .legend,html[data-theme="canyon"] .ctl,html[data-theme="canyon"] .hot,html[data-theme="canyon"] .eta-panel{
+ background:#f7f0e2;
+ border:1px solid #cbb89a;
+ border-radius:2px;
+ box-shadow:none;
+ color:var(--preview-ink);
+}
+html[data-theme="canyon"] .ui-chip{background:#f7f0e2;color:#6b2e16;border-radius:2px;border:1px solid #cbb89a;box-shadow:none}
+html[data-theme="canyon"] .ui-x{background:#eadcc4;color:#3f2a1c;border-radius:2px}
+html[data-theme="canyon"] .refresh-ctl,html[data-theme="canyon"] .locate-ctl a.locate-btn{
+ background:#f7f0e2;color:#6b2e16;border-radius:2px;border:1px solid #cbb89a;box-shadow:none
+}
+html[data-theme="canyon"] .locate-ctl a.locate-btn.on{background:#6b2e16;color:#f7f0e2}
+html[data-theme="canyon"] .legal{background:#eadcc4;color:#3d2e20}
+html[data-theme="canyon"] .legal a,html[data-theme="canyon"] .legal-links a{color:#6b2e16}
+html[data-theme="canyon"] .gate{background:#2a2118cc}
+html[data-theme="canyon"] .gate .card{border-radius:2px}
+html[data-theme="canyon"] .leaflet-popup-content-wrapper,html[data-theme="canyon"] .leaflet-popup-tip{background:#f7f0e2;color:#2a2118;border-radius:2px;box-shadow:0 2px 0 #cbb89a}
+html[data-theme="canyon"] .tap-icons{background:#efe3cc;border-color:#cbb89a;border-radius:2px}
+html[data-theme="canyon"] .tap-icon-svg svg{stroke:#6b2e16}
+html[data-theme="canyon"] .hot-item,html[data-theme="canyon"] .eta-item{color:#2a2118}
+html[data-theme="canyon"] .al{border-right-color:#8a3d22}
+html[data-theme="canyon"] .al.hi{background:#f8e6dc;border-color:#8a3d22}
+html[data-theme="canyon"] .al.mid{border-color:#b86a2a}
+html[data-theme="canyon"] a:focus-visible,html[data-theme="canyon"] button:focus-visible,html[data-theme="canyon"] input:focus-visible,html[data-theme="canyon"] select:focus-visible,html[data-theme="canyon"] textarea:focus-visible{
+ outline-color:#6b2e16
+}
+html[data-theme="canyon"] .skip{color:#6b2e16;border-color:#6b2e16}
+html[data-theme="canyon"] .map-toast{background:#3f2a1c;border-radius:2px}
+html[data-theme="canyon"] #p-map{box-shadow:inset 0 0 0 8px #e7d3b0}
+@media (max-width:599px){
+ html[data-theme="canyon"] header{padding:10px 12px}
+ html[data-theme="canyon"] header h1{font-size:1.15rem}
+ html[data-theme="canyon"] #p-map{box-shadow:none}
+}
+@media (prefers-reduced-motion:no-preference){
+ html[data-theme="canyon"] .page.on{animation:canyon-settle .45s ease}
+ html[data-theme="canyon"] nav button.on{transition:color .25s ease}
+}
+@keyframes canyon-settle{from{opacity:.72}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+ html[data-theme="canyon"] .page.on{animation:none}
+}
