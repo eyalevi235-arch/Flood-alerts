@@ -1,0 +1,65 @@
+/* Oasis deck rain-radar panel. Loaded only with ?theme=oasis&layout=deck. */
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-open{
+ display:inline-flex; align-items:center; justify-content:center;
+ margin-top:10px; min-height:40px; padding:8px 16px;
+ border:0; border-radius:999px; background:#4d7354; color:#fffdf8;
+ font:inherit; cursor:pointer; box-shadow:0 6px 14px #24302418;
+}
+html[data-theme="oasis"][data-layout="deck"] #oasis-radar{
+ position:fixed; inset:0; z-index:1600;
+ display:flex; align-items:stretch; justify-content:center;
+ padding:12px; background:#24302466;
+}
+html[data-theme="oasis"][data-layout="deck"] #oasis-radar[hidden]{display:none}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-sheet{
+ display:flex; flex-direction:column; width:min(720px, 100%);
+ margin:auto; max-height:100%; overflow:auto;
+ background:#f3efe4; color:#243024; border-radius:28px;
+ box-shadow:0 16px 36px #24302433; padding:14px 14px 16px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-head{
+ display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-head h2{
+ margin:0; font-family:"Varela Round",sans-serif; font-weight:400; font-size:1.45rem;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-close,
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-play{
+ min-height:40px; padding:8px 14px; border:0; border-radius:999px;
+ background:#dce8d6; color:#243024; font:inherit; cursor:pointer;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-empty{
+ margin:28px 8px; text-align:center; color:#243024; font-size:1.05rem; line-height:1.45;
+}
+html[data-theme="oasis"][data-layout="deck"] #oasis-radar-map{
+ height:min(42vh, 360px); margin-top:10px; border-radius:22px; overflow:hidden;
+ background:#e7efe3;
+}
+html[data-theme="oasis"][data-layout="deck"] #oasis-radar-map .leaflet-tile-pane{
+ filter:saturate(.86) sepia(.1);
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-note,
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-credit{
+ margin:8px 2px 0; color:#5d6758; font-size:13px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-time{
+ margin:4px 2px 0; color:#243024; font-size:1.05rem;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-controls{
+ display:flex; align-items:center; gap:10px; margin-top:10px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-controls input{
+ flex:1; accent-color:#4d7354;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-legend{
+ display:flex; align-items:center; gap:8px; margin-top:12px; color:#243024; font-size:13px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-legend-bar{
+ flex:1; height:12px; border-radius:999px;
+ background:linear-gradient(to left, #00d4ff, #1a6dff, #1ad12a, #f0e000, #ff8a00, #e02020, #c000a0);
+}
+@media (min-width:900px){
+ html[data-theme="oasis"][data-layout="deck"] #oasis-radar{padding:28px}
+ html[data-theme="oasis"][data-layout="deck"] .oasis-radar-sheet{width:min(860px, 100%); padding:18px 20px 20px}
+ html[data-theme="oasis"][data-layout="deck"] #oasis-radar-map{height:min(56vh, 500px)}
+}

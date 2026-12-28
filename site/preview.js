@@ -93,6 +93,13 @@
   function loadLayout() {
     var s = document.createElement('script');
     s.src = './preview/layouts/' + layout + '.js';
+    s.addEventListener('load', function () {
+      if (theme !== 'oasis' || layout !== 'deck') return;
+      addCss('./preview/radar.css');
+      var radar = document.createElement('script');
+      radar.src = './preview/radar.js';
+      document.body.appendChild(radar);
+    });
     document.body.appendChild(s);
   }
   if (document.body) loadLayout();
