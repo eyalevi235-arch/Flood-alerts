@@ -1,4 +1,4 @@
-/* Deck: swipeable situation cards built from the lists and viewpoint cards the app already rendered. */
+/* Deck: overview first, then swipeable cards. South and Judean Desert come before north streams. */
 (function () {
   'use strict';
   if (document.documentElement.getAttribute('data-layout') !== 'deck') return;
@@ -7,6 +7,7 @@
   var index = 0;
   var cards = [];
   var builtKey = '';
+  var drag = null;
 
   var root = document.createElement('section');
   root.id = 'preview-deck';
@@ -17,11 +18,11 @@
   var title = document.createElement('h2');
   title.id = 'deck-title';
   title.textContent = 'מה קורה עכשיו';
-  var kicker = document.createElement('p');
-  kicker.className = 'deck-kicker';
-  kicker.id = 'deck-kicker';
+  var overview = document.createElement('div');
+  overview.className = 'deck-overview';
+  overview.id = 'deck-overview';
   head.appendChild(title);
-  head.appendChild(kicker);
+  head.appendChild(overview);
 
   var stage = document.createElement('div');
   stage.className = 'deck-stage';
@@ -29,7 +30,7 @@
   track.className = 'deck-track';
   track.id = 'deck-track';
   track.setAttribute('tabindex', '0');
-  track.setAttribute('aria-label', 'כרטיסי מצב. החליקו או השתמשו בכפתורים');
+  track.setAttribute('aria-label', 'כרטיסי מצב');
   stage.appendChild(track);
 
   var pager = document.createElement('div');
@@ -42,9 +43,6 @@
   var count = document.createElement('p');
   count.className = 'deck-count';
   count.id = 'deck-count';
-  var dots = document.createElement('div');
-  dots.className = 'deck-dots';
-  dots.id = 'deck-dots';
   var next = document.createElement('button');
   next.type = 'button';
   next.className = 'deck-step';
@@ -53,7 +51,6 @@
   pager.appendChild(prev);
   pager.appendChild(count);
   pager.appendChild(next);
-  pager.appendChild(dots);
 
   root.appendChild(head);
   root.appendChild(stage);
@@ -83,8 +80,6 @@
   more.className = 'deck-more';
   more.id = 'deck-more';
   more.hidden = true;
-  more.setAttribute('role', 'dialog');
-  more.setAttribute('aria-label', 'עוד אפשרויות');
   [['report', 'דיווח'], ['feedback', 'משוב'], ['set', 'הגדרות']].forEach(function (item) {
     var b = document.createElement('button');
     b.type = 'button';
@@ -109,8 +104,27 @@
     if (ban && !ban.hidden && ban.textContent) return ban.textContent.trim();
     return '';
   }
-  function southText(value) {
-    return SOUTH.test(value || '');
+  function riskColor(probText) {
+    var n = parseInt(probText, 10);
+    if (!isFinite(n)) return '#bbb';
+    var p = n / 100;
+    if (p >= 0.7) return '#7b0000';
+    if (p >= 0.5) return '#d7301f';
+    if (p >= 0.3) return '#fc8d59';
+    if (p >= 0.1) return '#fdd835';
+    return '#bbb';
+  }
+  function coordsOf(card) {
+    var link = card.querySelector('a[href*="destination="]');
+    if (!link) return null;
+    try {
+      var dest = new URL(link.href).searchParams.get('destination') || '';
+      var parts = dest.split(',');
+      var lat = Number(parts[0]);
+      var lon = Number(parts[1]);
+      if (!isFinite(lat) || !isFinite(lon)) return null;
+      return [lat, lon];
+    } catch (e) { return null; }
   }
   function readViewpoints() {
     return Array.prototype.map.call(document.querySelectorAll('#plist .card'), function (card) {
@@ -140,22 +154,10 @@
         arrival: arrival,
         access: access,
         safety: safety,
-        south: southText(meta),
+        south: SOUTH.test(meta),
         ll: coordsOf(card)
       };
     }).filter(function (row) { return row.name; });
-  }
-  function coordsOf(card) {
-    var link = card.querySelector('a[href*="destination="]');
-    if (!link) return null;
-    try {
-      var dest = new URL(link.href).searchParams.get('destination') || '';
-      var parts = dest.split(',');
-      var lat = Number(parts[0]);
-      var lon = Number(parts[1]);
-      if (!isFinite(lat) || !isFinite(lon)) return null;
-      return [lat, lon];
-    } catch (e) { return null; }
   }
   function readHot() {
     return Array.prototype.map.call(document.querySelectorAll('#hot-list .hot-item'), function (btn) {
@@ -163,6 +165,7 @@
         kind: 'stream',
         name: textOf(btn.querySelector('.hot-name')) || textOf(btn),
         prob: textOf(btn.querySelector('.hot-p')),
+        probN: parseInt(textOf(btn.querySelector('.hot-p')), 10),
         node: btn
       };
     }).filter(function (row) { return row.name; });
@@ -184,153 +187,182 @@
     }
     return null;
   }
+  function pointCard(point, kicker) {
+    return {
+      kind: 'point',
+      kicker: kicker || point.region || 'נקודת תצפית',
+      name: point.name,
+      region: point.region,
+      nahal: point.nahal,
+      meta: point.meta,
+      prob: point.prob,
+      arrival: point.arrival,
+      access: point.access,
+      safety: point.safety,
+      ll: point.ll,
+      south: point.south
+    };
+  }
 
   function buildCards() {
     var points = readViewpoints();
     var hot = readHot();
     var eta = readEta();
-    var hotMuted = textOf(document.querySelector('#hot-list .muted'));
-    var etaMuted = textOf(document.querySelector('#eta-list .muted'));
     var south = points.filter(function (p) { return p.south; }).sort(function (a, b) { return b.probN - a.probN; });
-    var north = points.filter(function (p) { return !p.south; }).sort(function (a, b) { return b.probN - a.probN; });
     var used = {};
     var out = [];
 
-    out.push({
-      kind: 'intro',
-      kicker: 'פתיחה',
-      name: 'המצב בקצרה',
-      body: radarText() || 'אין כרגע אזהרת מכ״ם פתוחה.',
-      lines: [
-        hot.length ? (hot.length + ' נחלים ברשימת הסיכון של המפה') : (hotMuted || 'טוען את רשימת הנחלים…'),
-        eta.length === 1 ? 'נקודה אחת עם זרימה או הגעה קרובה' : (eta.length ? eta.length + ' נקודות עם זרימה או הגעה קרובה' : (etaMuted || 'טוען זמני הגעה…')),
-        'החליקו לכרטיס הבא, או לחצו הבא.'
-      ].filter(Boolean)
+    eta.forEach(function (row) {
+      var point = findPoint(points, row.name);
+      if (!point || !point.south) return;
+      used[point.name] = 1;
+      var card = pointCard(point, 'זרימה והגעה');
+      card.arrival = row.when || point.arrival;
+      card.node = row.node;
+      out.push(card);
+    });
+
+    south.forEach(function (point) {
+      if (used[point.name] || out.length >= 7) return;
+      used[point.name] = 1;
+      out.push(pointCard(point));
     });
 
     eta.forEach(function (row) {
       var point = findPoint(points, row.name);
+      if (point && used[point.name]) return;
       if (point) used[point.name] = 1;
       out.push({
         kind: 'eta',
-        kicker: 'זרימה והגעה',
+        kicker: point && point.region ? point.region : 'זרימה והגעה',
         name: row.name,
         region: point ? point.region : '',
+        nahal: point ? point.nahal : '',
         meta: point ? point.meta : '',
         prob: point ? point.prob : '',
         arrival: row.when || (point && point.arrival) || '',
         access: point ? point.access : '',
         safety: point ? point.safety : '',
-        pointName: point ? point.name : '',
         ll: point ? point.ll : null,
-        node: row.node
+        node: row.node,
+        south: point ? point.south : false
       });
     });
 
     hot.slice(0, 4).forEach(function (row) {
       out.push({
         kind: 'stream',
-        kicker: 'ברשימת הסיכון של המפה',
+        kicker: 'צפון ומרכז',
         name: row.name,
         prob: row.prob,
-        arrival: 'הנחל מופיע ברשימת הסיכון שעל המפה.',
         node: row.node
       });
     });
 
-    var southShown = 0;
-    south.forEach(function (point) {
-      if (used[point.name] || southShown >= 6) return;
-      used[point.name] = 1;
-      southShown += 1;
-      out.push({
-        kind: 'point',
-        kicker: point.region || 'מדבר יהודה והדרום',
-        name: point.name,
-        region: point.region,
-        meta: point.meta,
-        prob: point.prob,
-        arrival: point.arrival,
-        access: point.access,
-        safety: point.safety,
-        pointName: point.name,
-        ll: point.ll
-      });
-    });
-
-    if (north.length) {
-      var topNorth = north[0];
-      out.push({
-        kind: 'point',
-        kicker: 'שאר הארץ',
-        name: topNorth.name,
-        region: topNorth.region,
-        meta: topNorth.meta,
-        prob: topNorth.prob,
-        arrival: topNorth.arrival,
-        access: topNorth.access,
-        safety: topNorth.safety,
-        pointName: topNorth.name,
-        ll: topNorth.ll,
-        note: 'שאר הנקודות בצפון ובמרכז נמצאות בלשונית הנקודות.'
-      });
-    }
-
     out.push({
       kind: 'outro',
       kicker: 'המשך',
-      name: 'לאן ממשיכים',
-      body: 'אפשר לפתוח את המפה, או לעבור לנקודות, להתראות ולהגדרות.',
-      lines: []
+      name: 'שאר האתר',
+      body: 'אפשר לעבור לנקודות, להתראות, לדיווח ולהגדרות.'
     });
     return out;
   }
 
-  function addText(parent, tag, cls, text) {
-    if (!text) return null;
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    n.textContent = text;
-    parent.appendChild(n);
-    return n;
+  function paintOverview() {
+    var points = readViewpoints();
+    var hot = readHot();
+    var eta = readEta();
+    var south = points.filter(function (p) { return p.south; }).sort(function (a, b) { return b.probN - a.probN; });
+    var hotMuted = textOf(document.querySelector('#hot-list .muted'));
+    var etaMuted = textOf(document.querySelector('#eta-list .muted'));
+    while (overview.firstChild) overview.removeChild(overview.firstChild);
+    var hdr = textOf(document.getElementById('hdr'));
+    if (hdr) addLine(overview, 'deck-kicker', hdr);
+    if (radarText()) addLine(overview, 'deck-radar', radarText());
+    var bits = [];
+    if (hot.length) bits.push(hot.length + ' נחלים ברשימת הסיכון');
+    else if (hotMuted) bits.push(hotMuted);
+    if (eta.length === 1) bits.push('נקודה אחת עם זרימה או הגעה קרובה');
+    else if (eta.length) bits.push(eta.length + ' נקודות עם זרימה או הגעה קרובה');
+    else if (etaMuted) bits.push(etaMuted);
+    if (south.length) bits.push('הכרטיסים נפתחים במדבר יהודה ובדרום');
+    if (south[0]) bits.push(south[0].name + ' · ' + (south[0].prob || ''));
+    bits.forEach(function (line) { addLine(overview, 'deck-overview-line', line); });
+  }
+  function addLine(parent, cls, text) {
+    var p = document.createElement('p');
+    p.className = cls;
+    p.textContent = text;
+    parent.appendChild(p);
+  }
+
+  function sketch(ll, region) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'deck-sketch');
+    svg.setAttribute('viewBox', '0 0 120 168');
+    svg.setAttribute('aria-hidden', 'true');
+    var land = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    land.setAttribute('d', 'M62 8 L78 18 L86 40 L80 62 L88 86 L74 112 L70 138 L58 160 L48 146 L52 118 L40 96 L46 70 L38 46 L48 24 Z');
+    land.setAttribute('class', 'deck-sketch-land');
+    svg.appendChild(land);
+    if (ll) {
+      var x = 18 + ((ll[1] - 34.2) / 1.8) * 84;
+      var y = 12 + ((33.4 - ll[0]) / 4.0) * 144;
+      x = Math.max(16, Math.min(104, x));
+      y = Math.max(14, Math.min(154, y));
+      var dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('cx', String(x));
+      dot.setAttribute('cy', String(y));
+      dot.setAttribute('r', '5');
+      dot.setAttribute('class', 'deck-sketch-dot');
+      svg.appendChild(dot);
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'deck-sketch-wrap';
+    wrap.appendChild(svg);
+    return wrap;
   }
 
   function renderCard(card, i) {
     var el = document.createElement('article');
-    el.className = 'deck-card deck-' + card.kind;
+    el.className = 'deck-card deck-' + card.kind + (card.south ? ' is-south' : '');
     el.dataset.index = String(i);
     el.setAttribute('aria-roledescription', 'כרטיס');
-    addText(el, 'p', 'deck-card-kicker', card.kicker);
-    addText(el, 'h3', '', card.name);
+
+    var body = document.createElement('div');
+    body.className = 'deck-card-body';
+    addLine(body, 'deck-card-kicker', card.kicker);
+    var h = document.createElement('h3');
+    h.textContent = card.name;
+    body.appendChild(h);
+
     if (card.prob) {
       var prob = document.createElement('p');
       prob.className = 'deck-prob';
       var strong = document.createElement('strong');
       strong.textContent = card.prob;
+      strong.style.color = riskColor(card.prob);
+      if (riskColor(card.prob) === '#fdd835') strong.style.textShadow = '0 0 0 #1a1a1a, 0 1px 0 #1a1a1a';
       var label = document.createElement('span');
-      label.textContent = card.kind === 'stream' ? 'ברשימת המפה' : 'סיכוי כעת';
+      label.textContent = 'סיכוי כעת';
       prob.appendChild(strong);
       prob.appendChild(label);
-      el.appendChild(prob);
+      body.appendChild(prob);
     }
-    addText(el, 'p', 'deck-meta', card.meta || card.region);
-    addText(el, 'p', 'deck-when', card.arrival);
-    addText(el, 'p', 'deck-body', card.body);
-    (card.lines || []).forEach(function (line) { addText(el, 'p', 'deck-line', line); });
-    addText(el, 'p', 'deck-access', card.access ? 'איך מגיעים: ' + card.access : '');
-    addText(el, 'p', 'deck-safety', card.safety);
-    addText(el, 'p', 'deck-note', card.note);
+    if (card.arrival) addLine(body, 'deck-when', card.arrival);
+    if (card.nahal || card.region) addLine(body, 'deck-meta', [card.nahal, card.region].filter(Boolean).join(' · '));
+    if (card.body) addLine(body, 'deck-body', card.body);
+    if (card.access) addLine(body, 'deck-access', 'איך מגיעים: ' + card.access);
+    if (card.safety) addLine(body, 'deck-safety', card.safety);
 
     var actions = document.createElement('div');
     actions.className = 'deck-actions';
-    if (card.kind === 'intro' || card.kind === 'outro' || card.kind === 'stream' || card.kind === 'eta' || card.kind === 'point') {
-      var mapBtn = document.createElement('button');
-      mapBtn.type = 'button';
-      mapBtn.className = 'deck-map';
-      mapBtn.textContent = card.kind === 'intro' || card.kind === 'outro' ? 'למפה' : 'הצג במפה';
-      mapBtn.addEventListener('click', function () { openMap(card); });
-      actions.appendChild(mapBtn);
-    }
+    var mapBtn = document.createElement('button');
+    mapBtn.type = 'button';
+    mapBtn.className = 'deck-map';
+    mapBtn.textContent = card.kind === 'outro' ? 'למפה' : 'הצג במפה';
+    mapBtn.addEventListener('click', function () { openMap(card); });
+    actions.appendChild(mapBtn);
     if (card.kind === 'outro') {
       [['points', 'נקודות'], ['alerts', 'התראות'], ['report', 'דיווח'], ['set', 'הגדרות']].forEach(function (item) {
         var b = document.createElement('button');
@@ -341,7 +373,16 @@
         actions.appendChild(b);
       });
     }
-    el.appendChild(actions);
+    body.appendChild(actions);
+
+    if (card.ll || card.region) el.appendChild(sketch(card.ll, card.region));
+    else if (card.kind === 'stream') {
+      var mark = document.createElement('div');
+      mark.className = 'deck-stream-mark';
+      mark.style.background = riskColor(card.prob);
+      el.appendChild(mark);
+    }
+    el.appendChild(body);
     return el;
   }
 
@@ -351,7 +392,6 @@
     map.setView(ll, Math.max(map.getZoom(), 12), {animate: false});
     return true;
   }
-
   function openMap(card) {
     goPage('map');
     setTimeout(function () {
@@ -365,134 +405,140 @@
     }, 120);
   }
 
+  function cardStep() {
+    var slide = track.children[0];
+    if (!slide) return track.clientWidth;
+    var style = window.getComputedStyle(track);
+    var gap = parseFloat(style.columnGap || style.gap) || 0;
+    return slide.getBoundingClientRect().width + gap;
+  }
+  function offsetFor(i) {
+    return i * cardStep();
+  }
+  function applyOffset(px, animate) {
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    track.style.transition = animate && !reduce ? 'transform .28s ease' : 'none';
+    track.style.transform = 'translateX(' + px + 'px)';
+  }
   function syncPager() {
     var slides = track.children;
+    Array.prototype.forEach.call(slides, function (slide, i) {
+      slide.classList.toggle('is-active', i === index);
+    });
     count.textContent = slides.length ? (index + 1) + ' מתוך ' + slides.length : '';
     prev.disabled = index <= 0;
     next.disabled = index >= slides.length - 1;
-    Array.prototype.forEach.call(dots.children, function (dot, i) {
-      dot.classList.toggle('on', i === index);
-      dot.setAttribute('aria-current', i === index ? 'true' : 'false');
-    });
-    Array.prototype.forEach.call(track.children, function (slide, i) {
-      slide.classList.toggle('is-active', i === index);
-      slide.hidden = i !== index;
-    });
     dock.querySelectorAll('button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.deck === 'deck' && !root.hidden);
     });
   }
-
-  function goTo(nextIndex, smooth) {
+  function goTo(nextIndex, animate) {
     var slides = track.children;
     if (!slides.length) return;
     index = Math.max(0, Math.min(slides.length - 1, nextIndex));
-    var slide = slides[index];
-    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    slide.scrollIntoView({inline: 'center', block: 'nearest', behavior: smooth && !reduce ? 'smooth' : 'auto'});
+    applyOffset(offsetFor(index), animate);
     syncPager();
     if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) {
       var card = cards[index];
-      if (card && (card.pointName || card.node)) {
+      if (card && (card.node || card.ll)) {
         setTimeout(function () {
           if (card.node) card.node.click();
-          else if (card.ll) focusLatLng(card.ll);
+          else focusLatLng(card.ll);
         }, 40);
       }
     }
   }
 
-  function nearestIndex() {
-    var slides = track.children;
-    if (!slides.length) return 0;
-    var mid = track.getBoundingClientRect().left + track.clientWidth / 2;
-    var best = 0;
-    var bestDist = Infinity;
-    Array.prototype.forEach.call(slides, function (slide, i) {
-      var box = slide.getBoundingClientRect();
-      var dist = Math.abs(box.left + box.width / 2 - mid);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = i;
-      }
-    });
-    return best;
-  }
-
   function paint(force) {
     var nextCards = buildCards();
     var key = nextCards.map(function (c) { return c.kind + ':' + c.name + ':' + (c.prob || '') + ':' + (c.arrival || ''); }).join('|');
+    paintOverview();
     if (!force && key === builtKey && track.children.length) return;
     builtKey = key;
     cards = nextCards;
     var keep = index;
     while (track.firstChild) track.removeChild(track.firstChild);
-    while (dots.firstChild) dots.removeChild(dots.firstChild);
-    cards.forEach(function (card, i) {
-      track.appendChild(renderCard(card, i));
-      if (cards.length <= 16) {
-        var dot = document.createElement('button');
-        dot.type = 'button';
-        dot.className = 'deck-dot';
-        dot.setAttribute('aria-label', 'כרטיס ' + (i + 1));
-        dot.addEventListener('click', function () { goTo(i, true); });
-        dots.appendChild(dot);
-      }
-    });
-    var hdr = document.getElementById('hdr');
-    kicker.textContent = textOf(hdr);
+    cards.forEach(function (card, i) { track.appendChild(renderCard(card, i)); });
     index = Math.min(keep, Math.max(0, cards.length - 1));
     goTo(index, false);
   }
 
   function setOpen(open) {
     root.hidden = !open;
-    dock.hidden = false;
     document.body.classList.toggle('deck-open', open);
     reopen.hidden = open;
     more.hidden = true;
     if (open) {
       paint(false);
       placeChrome();
+      goTo(index, false);
     } else {
       var m = window.__floodPreviewMap;
       if (m && m.invalidateSize) setTimeout(function () { m.invalidateSize(); }, 70);
     }
     syncPager();
   }
-
   function goPage(page) {
     setOpen(false);
     if (typeof show === 'function') show(page);
-    dock.querySelectorAll('button').forEach(function (b) {
-      b.classList.toggle('on', b.dataset.deck === page);
-    });
   }
-
   function placeChrome() {
     var main = document.getElementById('main');
-    if (!main) return;
-    root.style.top = Math.max(0, main.getBoundingClientRect().top) + 'px';
+    if (main) root.style.top = Math.max(0, main.getBoundingClientRect().top) + 'px';
   }
+
+  function onStart(x, y) {
+    drag = {x: x, y: y, dx: 0, locked: false};
+  }
+  function onMove(x, y, ev) {
+    if (!drag) return;
+    var dx = x - drag.x;
+    var dy = y - drag.y;
+    if (!drag.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      drag.locked = Math.abs(dx) > Math.abs(dy);
+    }
+    if (!drag.locked) return;
+    if (ev && ev.cancelable) ev.preventDefault();
+    drag.dx = dx;
+    applyOffset(offsetFor(index) + dx, false);
+  }
+  function onEnd() {
+    if (!drag) return;
+    var dx = drag.dx;
+    var width = cardStep();
+    drag = null;
+    if (dx > width * 0.18) goTo(index + 1, true);
+    else if (dx < -width * 0.18) goTo(index - 1, true);
+    else goTo(index, true);
+  }
+
+  track.addEventListener('touchstart', function (ev) {
+    if (!ev.touches[0]) return;
+    onStart(ev.touches[0].clientX, ev.touches[0].clientY);
+  }, {passive: true});
+  track.addEventListener('touchmove', function (ev) {
+    if (!ev.touches[0]) return;
+    onMove(ev.touches[0].clientX, ev.touches[0].clientY, ev);
+  }, {passive: false});
+  track.addEventListener('touchend', onEnd);
+  track.addEventListener('touchcancel', onEnd);
+  track.addEventListener('pointerdown', function (ev) {
+    if (ev.pointerType === 'touch') return;
+    onStart(ev.clientX, ev.clientY);
+    track.setPointerCapture(ev.pointerId);
+  });
+  track.addEventListener('pointermove', function (ev) {
+    if (ev.pointerType === 'touch' || !drag) return;
+    onMove(ev.clientX, ev.clientY, ev);
+  });
+  track.addEventListener('pointerup', function (ev) {
+    if (ev.pointerType === 'touch') return;
+    onEnd();
+  });
 
   prev.addEventListener('click', function () { goTo(index - 1, true); });
   next.addEventListener('click', function () { goTo(index + 1, true); });
-  track.addEventListener('scroll', function () {
-    var nextIndex = nearestIndex();
-    if (nextIndex !== index) {
-      index = nextIndex;
-      syncPager();
-    }
-  }, {passive: true});
-  var swipeX = null;
-  track.addEventListener('pointerdown', function (ev) { swipeX = ev.clientX; });
-  track.addEventListener('pointerup', function (ev) {
-    if (swipeX == null) return;
-    var dx = ev.clientX - swipeX;
-    swipeX = null;
-    if (dx < -40) goTo(index + 1, true);
-    else if (dx > 40) goTo(index - 1, true);
-  });
   track.addEventListener('keydown', function (ev) {
     if (ev.key === 'ArrowLeft') { ev.preventDefault(); goTo(index + 1, true); }
     if (ev.key === 'ArrowRight') { ev.preventDefault(); goTo(index - 1, true); }
@@ -501,20 +547,13 @@
   dock.addEventListener('click', function (ev) {
     var btn = ev.target.closest('button[data-deck]');
     if (!btn) return;
-    if (btn.dataset.deck === 'deck') {
-      setOpen(true);
-      return;
-    }
-    if (btn.dataset.deck === 'more') {
-      more.hidden = !more.hidden;
-      return;
-    }
+    if (btn.dataset.deck === 'deck') { setOpen(true); return; }
+    if (btn.dataset.deck === 'more') { more.hidden = !more.hidden; return; }
     goPage(btn.dataset.deck);
   });
   more.addEventListener('click', function (ev) {
     var btn = ev.target.closest('button[data-page]');
-    if (!btn) return;
-    goPage(btn.dataset.page);
+    if (btn) goPage(btn.dataset.page);
   });
   reopen.addEventListener('click', function () { setOpen(true); });
 

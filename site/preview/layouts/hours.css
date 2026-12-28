@@ -1,4 +1,4 @@
-/* Hours: a time dial first, then the places that belong to that moment. */
+/* Hours: one vertical timeline, grouped by the times already printed on the cards. */
 html[data-layout="hours"]:not([data-theme]){
  --preview-paper:#f6f1e8; --preview-ink:#1c2422; --preview-muted:#54605c;
  --preview-accent:#0b4f6c; --preview-line:#d5cbbd; --preview-panel:#fffdf8;
@@ -10,45 +10,42 @@ html[data-layout="hours"] #preview-hours{
  background:var(--preview-paper); color:var(--preview-ink);
 }
 html[data-layout="hours"] #preview-hours[hidden]{display:none}
-html[data-layout="hours"] .hours-head{padding:16px 18px 8px}
-html[data-layout="hours"] .hours-head h2{margin:0; font-size:1.9rem; line-height:1.05}
+html[data-layout="hours"] .hours-head{padding:14px 18px 8px}
+html[data-layout="hours"] .hours-head h2{margin:0; font-size:1.8rem; line-height:1.05}
 html[data-layout="hours"] #hours-kicker{margin:6px 0 0; color:var(--preview-muted); font-size:13px}
-html[data-layout="hours"] .hours-dial{
- display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:8px 16px 12px;
-}
-html[data-layout="hours"] .hours-dial button{
- min-height:84px; border:1px solid var(--preview-line); background:var(--preview-panel);
- color:var(--preview-ink); font:inherit; cursor:pointer;
- display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
-}
-html[data-layout="hours"] .hours-dial button strong{font-size:1.15rem}
-html[data-layout="hours"] .hours-dial button span{color:var(--preview-muted); font-size:13px}
-html[data-layout="hours"] .hours-dial button.on{
- background:var(--preview-accent); color:#fff; border-color:var(--preview-accent);
-}
-html[data-layout="hours"] .hours-dial button.on span{color:#fff}
 html[data-layout="hours"] .hours-stage{
  flex:1 1 auto; min-height:0; overflow:auto;
- display:flex; align-items:stretch; gap:12px; padding:4px 16px 16px;
- scroll-snap-type:x mandatory; direction:rtl;
+ padding:4px 16px 88px 16px;
+}
+html[data-layout="hours"] .hours-block{
+ position:relative; padding:0 18px 8px 0; margin:0 8px 8px 0;
+ border-inline-start:2px solid var(--preview-line);
+}
+html[data-layout="hours"] .hours-block h3{
+ margin:0 0 8px; font-size:1.15rem; display:flex; justify-content:space-between; gap:8px;
+}
+html[data-layout="hours"] .hours-block h3 span{color:var(--preview-muted); font-weight:700}
+html[data-layout="hours"] .hours-block::before{
+ content:""; position:absolute; top:6px; inset-inline-start:-6px;
+ width:10px; height:10px; border-radius:50%; background:var(--preview-accent);
 }
 html[data-layout="hours"] .hours-card{
- flex:0 0 min(78vw, 320px); scroll-snap-align:start;
- min-height:220px; max-height:280px;
- padding:16px; background:var(--preview-panel); border:1px solid var(--preview-line);
- display:flex; flex-direction:column; gap:8px;
+ margin:0 0 10px; padding:12px 14px;
+ background:var(--preview-panel); border:1px solid var(--preview-line);
 }
-html[data-layout="hours"] .hours-card h3{margin:0; font-size:1.25rem; line-height:1.2}
-html[data-layout="hours"] .hours-when{margin:0; font-weight:800}
-html[data-layout="hours"] .hours-meta{margin:0; color:var(--preview-muted); font-size:13px}
+html[data-layout="hours"] .hours-card h4{margin:0 0 6px; font-size:1.08rem; line-height:1.25}
+html[data-layout="hours"] .hours-when{margin:0 0 6px; font-weight:800; line-height:1.35}
+html[data-layout="hours"] .hours-prob{margin:0 0 4px; font-weight:800}
+html[data-layout="hours"] .hours-meta{margin:0 0 8px; color:var(--preview-muted); font-size:13px; line-height:1.35}
 html[data-layout="hours"] .hours-card button{
- margin-top:auto; min-height:42px; font:inherit; font-weight:700; cursor:pointer;
+ min-height:40px; padding:6px 12px; font:inherit; font-weight:700; cursor:pointer;
  border:0; background:var(--preview-accent); color:#fff;
 }
 html[data-layout="hours"] .hours-empty{
- margin:8px 0; padding:22px 16px; min-height:140px;
- background:var(--preview-panel); border:1px solid var(--preview-line);
- color:var(--preview-ink); font-size:1.15rem; line-height:1.45;
+ margin:0 0 10px; padding:12px 14px;
+ background:color-mix(in srgb, var(--preview-panel) 70%, var(--preview-paper));
+ border:1px dashed var(--preview-line);
+ color:var(--preview-muted); line-height:1.4;
 }
 html[data-layout="hours"] .hours-dock{
  position:fixed; z-index:1200; left:0; right:0; bottom:0;
@@ -72,16 +69,14 @@ html[data-layout="hours"] body:not(.hours-open) main{margin-bottom:74px}
 html[data-theme="canyon"][data-layout="hours"] .hours-head h2{font-family:"Frank Ruhl Libre",serif}
 html[data-theme="canyon"][data-layout="hours"] .hours-card{border:0; border-inline-start:6px solid #8a3b1e}
 html[data-theme="night"][data-layout="hours"] #preview-hours{background:#12100e}
-html[data-theme="night"][data-layout="hours"] .hours-dial button,
 html[data-theme="night"][data-layout="hours"] .hours-card{background:#1c1916; border-color:#e08a3c}
-html[data-theme="night"][data-layout="hours"] .hours-dial button.on{background:#e08a3c; color:#1a120c}
 html[data-theme="trail"][data-layout="hours"] .hours-head h2{font-family:"Suez One",sans-serif; font-weight:400}
-html[data-theme="trail"][data-layout="hours"] .hours-dial button,
 html[data-theme="trail"][data-layout="hours"] .hours-card{border:2px solid #1c2a18; box-shadow:3px 3px 0 #1f6a3a}
 html[data-theme="limestone"][data-layout="hours"] .hours-head h2{font-family:"Bellefair",serif; font-weight:400}
-html[data-theme="limestone"][data-layout="hours"] .hours-dial button{border-radius:999px}
 
 @media (min-width:900px){
- html[data-layout="hours"] .hours-stage{flex-wrap:wrap; overflow:auto}
- html[data-layout="hours"] .hours-card{flex-basis:280px}
+ html[data-layout="hours"] .hours-stage{
+  display:grid; grid-template-columns:1fr 1fr; gap:8px 22px; align-content:start;
+ }
+ html[data-layout="hours"] .hours-block{margin:0}
 }

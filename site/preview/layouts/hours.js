@@ -1,12 +1,9 @@
-/* Hours: the visit starts on a time dial. Places appear for the chosen moment, using times the app already shows. */
+/* Hours: a vertical timeline grouped by the arrival text the app already printed. */
 (function () {
   'use strict';
   if (document.documentElement.getAttribute('data-layout') !== 'hours') return;
 
   var SOUTH = /מדבר יהודה|ים המלח|ערבה|נגב|דרום/;
-  var station = 'now';
-  var stationPicked = false;
-
   var root = document.createElement('section');
   root.id = 'preview-hours';
   root.setAttribute('aria-labelledby', 'hours-title');
@@ -21,34 +18,10 @@
   head.appendChild(title);
   head.appendChild(kicker);
 
-  var dial = document.createElement('div');
-  dial.className = 'hours-dial';
-  dial.setAttribute('role', 'tablist');
-  dial.setAttribute('aria-label', 'בחירת זמן');
-  [
-    ['now', 'עכשיו'],
-    ['soon', 'בדרך'],
-    ['later', 'בהמשך']
-  ].forEach(function (item) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.station = item[0];
-    b.setAttribute('role', 'tab');
-    var strong = document.createElement('strong');
-    strong.textContent = item[1];
-    var span = document.createElement('span');
-    span.dataset.count = item[0];
-    b.appendChild(strong);
-    b.appendChild(span);
-    dial.appendChild(b);
-  });
-
   var stage = document.createElement('div');
   stage.className = 'hours-stage';
   stage.id = 'hours-stage';
-
   root.appendChild(head);
-  root.appendChild(dial);
   root.appendChild(stage);
   document.body.appendChild(root);
 
@@ -86,6 +59,18 @@
   function textOf(node) {
     return node ? String(node.textContent || '').replace(/\s+/g, ' ').trim() : '';
   }
+  function coordsOf(card) {
+    var link = card.querySelector('a[href*="destination="]');
+    if (!link) return null;
+    try {
+      var dest = new URL(link.href).searchParams.get('destination') || '';
+      var parts = dest.split(',');
+      var lat = Number(parts[0]);
+      var lon = Number(parts[1]);
+      if (!isFinite(lat) || !isFinite(lon)) return null;
+      return [lat, lon];
+    } catch (e) { return null; }
+  }
   function readViewpoints() {
     return Array.prototype.map.call(document.querySelectorAll('#plist .card'), function (card) {
       var name = textOf(card.querySelector('h2'));
@@ -101,18 +86,6 @@
       return {name: name, meta: meta, arrival: arrival, prob: prob, south: SOUTH.test(meta), ll: coordsOf(card)};
     }).filter(function (row) { return row.name; });
   }
-  function coordsOf(card) {
-    var link = card.querySelector('a[href*="destination="]');
-    if (!link) return null;
-    try {
-      var dest = new URL(link.href).searchParams.get('destination') || '';
-      var parts = dest.split(',');
-      var lat = Number(parts[0]);
-      var lon = Number(parts[1]);
-      if (!isFinite(lat) || !isFinite(lon)) return null;
-      return [lat, lon];
-    } catch (e) { return null; }
-  }
   function etaItems() {
     return Array.prototype.map.call(document.querySelectorAll('#eta-list .eta-item'), function (btn) {
       var when = textOf(btn.querySelector('.eta-item-when, .flow-now-tag, .eta-maybe-tag'));
@@ -121,28 +94,78 @@
         name: textOf(btn.querySelector('.eta-item-name')) || textOf(btn),
         when: when,
         flowing: flowing,
-        node: btn
+        node: btn,
+        south: false
       };
     });
   }
-  function laterPoints(eta) {
-    var names = eta.map(function (row) { return row.name; }).join(' | ');
-    return readViewpoints().filter(function (point) {
-      if (!point.arrival) return false;
-      if (names.indexOf(point.name) !== -1) return false;
-      return true;
-    }).sort(function (a, b) {
-      if (a.south !== b.south) return a.south ? -1 : 1;
+  function riskColor(probText) {
+    var n = parseInt(probText, 10);
+    if (!isFinite(n)) return '#bbb';
+    var p = n / 100;
+    if (p >= 0.7) return '#7b0000';
+    if (p >= 0.5) return '#d7301f';
+    if (p >= 0.3) return '#fc8d59';
+    if (p >= 0.1) return '#fdd835';
+    return '#bbb';
+  }
+  function bucketOf(text) {
+    if (/זורם עכשיו|כנראה זורם|היה צפוי/.test(text)) return 'now';
+    if (/מחר/.test(text)) return 'tomorrow';
+    if (/בעוד ~\d+ דקות|בקרוב/.test(text)) return 'day';
+    var hours = text.match(/בעוד ~([\d.]+) שעות/);
+    if (hours && Number(hours[1]) < 24) return 'day';
+    if (text) return 'after';
+    return '';
+  }
+  function sortSouth(rows) {
+    return rows.sort(function (a, b) {
+      if (!!a.south !== !!b.south) return a.south ? -1 : 1;
       return 0;
-    }).slice(0, 8);
+    });
   }
   function groups() {
     var eta = etaItems();
-    return {
-      now: eta.filter(function (row) { return row.flowing; }),
-      soon: eta.filter(function (row) { return !row.flowing; }),
-      later: laterPoints(eta)
-    };
+    var points = readViewpoints();
+    var used = {};
+    var now = [];
+    var day = [];
+    eta.forEach(function (row) {
+      var point = points.filter(function (p) { return row.name.indexOf(p.name) !== -1; })[0];
+      if (point) {
+        used[point.name] = 1;
+        row.south = point.south;
+        row.meta = point.meta;
+        row.prob = point.prob;
+        row.ll = point.ll;
+      }
+      if (row.flowing || /היה צפוי/.test(row.when)) now.push(row);
+      else day.push(row);
+    });
+    var tomorrow = [];
+    var after = [];
+    points.forEach(function (point) {
+      if (!point.arrival || used[point.name]) return;
+      var bucket = bucketOf(point.arrival);
+      var row = {
+        name: point.name,
+        when: point.arrival,
+        meta: point.meta,
+        prob: point.prob,
+        south: point.south,
+        ll: point.ll
+      };
+      if (bucket === 'now') now.push(row);
+      else if (bucket === 'day') day.push(row);
+      else if (bucket === 'tomorrow') tomorrow.push(row);
+      else if (bucket === 'after') after.push(row);
+    });
+    return [
+      {id: 'now', title: now.some(function (row) { return row.flowing; }) ? 'עכשיו' : 'השעה שצוינה', empty: 'אין כרגע נקודה שמסומנת כזורמת, ואין שעה שכבר עברה.', rows: sortSouth(now)},
+      {id: 'day', title: 'ביממה הקרובה', empty: textOf(document.querySelector('#eta-list .muted')) || 'אין כרגע זמן הגעה ביממה הקרובה.', rows: sortSouth(day)},
+      {id: 'tomorrow', title: 'מחר', empty: 'אין כרגע נקודה שהכרטיס שלה מציין הגעה מחר.', rows: sortSouth(tomorrow)},
+      {id: 'after', title: 'אחרי מחר', empty: 'אין כרגע נקודה עם זמן הגעה אחרי מחר.', rows: sortSouth(after)}
+    ];
   }
 
   function focusLatLng(ll) {
@@ -152,63 +175,63 @@
   }
 
   function paint() {
-    var data = groups();
-    if (!stationPicked) {
-      if (data.now.length) station = 'now';
-      else if (data.soon.length) station = 'soon';
-      else station = 'later';
-    }
-    dial.querySelectorAll('button').forEach(function (b) {
-      var key = b.dataset.station;
-      b.classList.toggle('on', key === station);
-      b.setAttribute('aria-selected', key === station ? 'true' : 'false');
-      var count = b.querySelector('span');
-      var n = data[key].length;
-      count.textContent = n ? String(n) : '—';
-    });
     var hdr = document.getElementById('hdr');
     kicker.textContent = textOf(hdr);
     while (stage.firstChild) stage.removeChild(stage.firstChild);
-    var rows = data[station];
-    var empty = document.createElement('p');
-    empty.className = 'hours-empty';
-    if (!rows.length) {
-      if (station === 'now') empty.textContent = 'אין כרגע נקודה שמסומנת כזורמת.';
-      else if (station === 'soon') empty.textContent = textOf(document.querySelector('#eta-list .muted')) || 'אין כרגע זמן הגעה קרוב ברשימת המפה.';
-      else empty.textContent = 'אין כרגע נקודה עם זמן הגעה שמופיע בכרטיס.';
-      if (station !== 'now' || !document.querySelector('#eta-list .eta-item')) stage.appendChild(empty);
-      if (station === 'now' && document.querySelector('#eta-list .muted') && /טוען/.test(textOf(document.querySelector('#eta-list .muted')))) {
-        empty.textContent = 'טוען זמני הגעה…';
-      }
-      if (!stage.contains(empty)) stage.appendChild(empty);
-    }
-    rows.slice(0, 8).forEach(function (row) {
-      var card = document.createElement('article');
-      card.className = 'hours-card' + (row.south ? ' south' : '');
+    groups().forEach(function (group) {
+      var section = document.createElement('section');
+      section.className = 'hours-block';
+      section.dataset.bucket = group.id;
       var h = document.createElement('h3');
-      h.textContent = row.name;
-      var when = document.createElement('p');
-      when.className = 'hours-when';
-      when.textContent = row.when || row.arrival || '';
-      var meta = document.createElement('p');
-      meta.className = 'hours-meta';
-      meta.textContent = [row.meta, row.prob ? 'סיכוי כעת: ' + row.prob : ''].filter(Boolean).join(' · ');
-      var go = document.createElement('button');
-      go.type = 'button';
-      go.textContent = 'הצג במפה';
-      go.addEventListener('click', function () {
-        setOpen(false);
-        if (typeof show === 'function') show('map');
-        setTimeout(function () {
-          if (row.node) row.node.click();
-          else focusLatLng(row.ll);
-        }, 80);
+      h.textContent = group.title;
+      var count = document.createElement('span');
+      count.textContent = group.rows.length ? String(group.rows.length) : '';
+      h.appendChild(count);
+      section.appendChild(h);
+      if (!group.rows.length) {
+        var empty = document.createElement('p');
+        empty.className = 'hours-empty';
+        empty.textContent = /טוען/.test(textOf(document.querySelector('#eta-list .muted'))) && (group.id === 'now' || group.id === 'day')
+          ? 'טוען זמני הגעה…'
+          : group.empty;
+        section.appendChild(empty);
+      }
+      group.rows.slice(0, 6).forEach(function (row) {
+        var card = document.createElement('article');
+        card.className = 'hours-card' + (row.south ? ' south' : '');
+        var name = document.createElement('h4');
+        name.textContent = row.name;
+        var when = document.createElement('p');
+        when.className = 'hours-when';
+        when.textContent = row.when || '';
+        var meta = document.createElement('p');
+        meta.className = 'hours-meta';
+        meta.textContent = row.meta || '';
+        card.appendChild(name);
+        if (when.textContent) card.appendChild(when);
+        if (row.prob) {
+          var prob = document.createElement('p');
+          prob.className = 'hours-prob';
+          prob.textContent = 'סיכוי כעת: ' + row.prob;
+          prob.style.color = riskColor(row.prob);
+          card.appendChild(prob);
+        }
+        if (meta.textContent) card.appendChild(meta);
+        var go = document.createElement('button');
+        go.type = 'button';
+        go.textContent = 'הצג במפה';
+        go.addEventListener('click', function () {
+          setOpen(false);
+          if (typeof show === 'function') show('map');
+          setTimeout(function () {
+            if (row.node) row.node.click();
+            else focusLatLng(row.ll);
+          }, 80);
+        });
+        card.appendChild(go);
+        section.appendChild(card);
       });
-      card.appendChild(h);
-      if (when.textContent) card.appendChild(when);
-      if (meta.textContent) card.appendChild(meta);
-      card.appendChild(go);
-      stage.appendChild(card);
+      stage.appendChild(section);
     });
   }
 
@@ -233,13 +256,6 @@
     if (main) root.style.top = Math.max(0, main.getBoundingClientRect().top) + 'px';
   }
 
-  dial.addEventListener('click', function (ev) {
-    var btn = ev.target.closest('button[data-station]');
-    if (!btn) return;
-    station = btn.dataset.station;
-    stationPicked = true;
-    paint();
-  });
   dock.addEventListener('click', function (ev) {
     var btn = ev.target.closest('button[data-hours]');
     if (!btn) return;
