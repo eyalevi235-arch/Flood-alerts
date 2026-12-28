@@ -199,52 +199,44 @@
     };
   }
 
+  // Deck cards show only points whose displayed current probability is strictly above 40%.
+  var MIN_PROB = 40;
+  var MAX_CARDS = 20;
+  function aboveMin(row) {
+    return !!row && isFinite(row.probN) && row.probN > MIN_PROB;
+  }
+
   function buildCards() {
     var points = readViewpoints();
     var hot = readHot();
     var eta = readEta();
-    var south = points.filter(function (p) { return p.south; }).sort(function (a, b) { return b.probN - a.probN; });
-    var used = {};
+    var byProb = function (a, b) { return b.probN - a.probN; };
+    var south = points.filter(function (p) { return p.south && aboveMin(p); }).sort(byProb);
+    var others = points.filter(function (p) { return !p.south && aboveMin(p); }).sort(byProb);
+    var etaFor = {};
     var out = [];
 
     eta.forEach(function (row) {
       var point = findPoint(points, row.name);
-      if (!point || !point.south) return;
-      used[point.name] = 1;
-      var card = pointCard(point, 'זרימה והגעה');
-      card.arrival = row.when || point.arrival;
-      card.node = row.node;
+      if (!aboveMin(point) || etaFor[point.name]) return;
+      etaFor[point.name] = row;
+    });
+
+    function addPoint(point) {
+      var row = etaFor[point.name];
+      var card = pointCard(point, row ? 'זרימה והגעה' : '');
+      if (row) {
+        card.arrival = row.when || point.arrival;
+        card.node = row.node;
+      }
       out.push(card);
-    });
+    }
 
-    south.forEach(function (point) {
-      if (used[point.name] || out.length >= 7) return;
-      used[point.name] = 1;
-      out.push(pointCard(point));
-    });
+    south.forEach(addPoint);
+    others.forEach(addPoint);
+    if (out.length > MAX_CARDS) out = out.slice(0, MAX_CARDS);
 
-    eta.forEach(function (row) {
-      var point = findPoint(points, row.name);
-      if (point && used[point.name]) return;
-      if (point) used[point.name] = 1;
-      out.push({
-        kind: 'eta',
-        kicker: point && point.region ? point.region : 'זרימה והגעה',
-        name: row.name,
-        region: point ? point.region : '',
-        nahal: point ? point.nahal : '',
-        meta: point ? point.meta : '',
-        prob: point ? point.prob : '',
-        arrival: row.when || (point && point.arrival) || '',
-        access: point ? point.access : '',
-        safety: point ? point.safety : '',
-        ll: point ? point.ll : null,
-        node: row.node,
-        south: point ? point.south : false
-      });
-    });
-
-    hot.slice(0, 4).forEach(function (row) {
+    hot.filter(aboveMin).slice(0, MAX_CARDS).forEach(function (row) {
       out.push({
         kind: 'stream',
         kicker: 'צפון ומרכז',
@@ -253,6 +245,16 @@
         node: row.node
       });
     });
+
+    if (!out.length) {
+      out.push({
+        kind: 'outro',
+        kicker: 'המשך',
+        name: 'אין כרגע נקודות מעל 40%',
+        body: 'אפשר לעבור לנקודות, להתראות, לדיווח ולהגדרות.'
+      });
+      return out;
+    }
 
     out.push({
       kind: 'outro',
@@ -279,7 +281,7 @@
     if (eta.length === 1) bits.push('נקודה אחת עם זרימה או הגעה קרובה');
     else if (eta.length) bits.push(eta.length + ' נקודות עם זרימה או הגעה קרובה');
     else if (etaMuted) bits.push(etaMuted);
-    if (south[0]) bits.push(south[0].name + ' · ' + (south[0].prob || ''));
+    if (aboveMin(south[0])) bits.push(south[0].name + ' · ' + (south[0].prob || ''));
     bits.forEach(function (line) { addLine(overview, 'deck-overview-line', line); });
   }
   function addLine(parent, cls, text) {

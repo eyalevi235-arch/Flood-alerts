@@ -26,6 +26,8 @@ html[data-theme="oasis"] header .ui-chip-ims{
  width:auto; min-width:0; height:28px; padding:0 12px; font-size:0; line-height:28px;
 }
 html[data-theme="oasis"] header .ui-chip-ims::after{content:"מקור"; font-size:12px}
+/* The «מקור» chip is hidden in the oasis design only; the classic design keeps it. */
+html[data-theme="oasis"] header .ui-chip-ims{display:none !important}
 html[data-theme="oasis"] .ims-credit{
  margin:8px 12px 0; border:0; border-radius:18px; background:#fffdf8; color:#5d6758; padding:8px 14px;
 }
