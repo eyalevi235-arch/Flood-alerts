@@ -1,0 +1,135 @@
+/* Dawn: warm blush paper, dusty rose, morning light. Rounder and quieter than the stone themes. */
+@font-face{font-family:"Varela Round";src:url("../fonts/VarelaRound-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+
+html[data-theme="dawn"]{
+ --preview-paper:#f8efe9; --preview-ink:#3a2c2a; --preview-muted:#6e5a56;
+ --preview-accent:#9a5b62; --preview-line:#ead8d2; --preview-panel:#fffaf8; --preview-header:#f0d8d2;
+ --preview-radius:32px; --preview-btn-radius:999px;
+}
+html[data-theme="dawn"] body,
+html[data-theme="dawn"] button,
+html[data-theme="dawn"] input,
+html[data-theme="dawn"] select,
+html[data-theme="dawn"] textarea{
+ font-family:"Varela Round","Noto Sans Hebrew",sans-serif; font-weight:400;
+}
+html[data-theme="dawn"] body{background:#f8efe9; color:#3a2c2a}
+html[data-theme="dawn"] header{
+ margin:10px 12px 0; padding:13px 16px; border:0; border-radius:28px;
+ background:#f0d8d2; color:#3a2c2a; box-shadow:0 8px 18px #3a2c2a10;
+}
+html[data-theme="dawn"] header h1{font-family:"Varela Round",sans-serif; font-weight:400; font-size:1.28rem}
+html[data-theme="dawn"] header h1 span{display:none}
+html[data-theme="dawn"] header small{color:#9a5b62; opacity:1}
+html[data-theme="dawn"] header .ui-chip-ims{
+ color:#3a2c2a; border:0; border-radius:999px; background:#fffaf8;
+ width:auto; min-width:0; height:28px; padding:0 12px; font-size:0; line-height:28px;
+}
+html[data-theme="dawn"] header .ui-chip-ims::after{content:"מקור"; font-size:12px}
+html[data-theme="dawn"] .ims-credit{
+ margin:8px 12px 0; border:0; border-radius:18px; background:#fffaf8; color:#6e5a56; padding:8px 14px;
+}
+html[data-theme="dawn"] .ims-credit a{color:#9a5b62}
+html[data-theme="dawn"] .radar-off-banner{
+ margin:8px 12px 0; border:0; border-radius:18px; background:#f6e2a6; color:#3a2a00;
+}
+html[data-theme="dawn"] main{background:#f8efe9}
+html[data-theme="dawn"] #p-map.on{padding:10px 12px 12px; background:#f8efe9}
+html[data-theme="dawn"] #map{inset:10px 12px 12px; border-radius:30px; overflow:hidden; box-shadow:0 10px 24px #3a2c2a1a}
+html[data-theme="dawn"] .leaflet-tile-pane,
+html[data-theme="dawn"] .leaflet-gl-layer{filter:saturate(.86) brightness(1.03)}
+html[data-theme="dawn"] nav{
+ height:64px; margin:0 12px 10px; border:0; border-radius:30px;
+ background:#fffaf8; box-shadow:0 8px 20px #3a2c2a14;
+}
+html[data-theme="dawn"] nav button{color:#6e5a56; font-size:13px}
+html[data-theme="dawn"] nav button.on{
+ color:#3a2c2a; background:#f0d8d2; border-radius:999px; margin:8px 4px; border-top:0; box-shadow:none;
+}
+html[data-theme="dawn"] .legal{background:#fffaf8; color:#6e5a56}
+html[data-theme="dawn"] .page{padding:18px 16px 28px}
+html[data-theme="dawn"] .card{
+ background:#fffaf8; border:0; border-radius:26px; box-shadow:0 8px 18px #3a2c2a10; padding:16px;
+}
+html[data-theme="dawn"] .card h2,html[data-theme="dawn"] .card h3{
+ font-family:"Varela Round",sans-serif; font-weight:400; font-size:1.28rem;
+}
+html[data-theme="dawn"] .muted{color:#6e5a56}
+html[data-theme="dawn"] .btn{
+ background:#9a5b62; color:#fffaf8; border:0; border-radius:999px; padding:11px 18px;
+}
+html[data-theme="dawn"] .btn.alt{background:#f0d8d2; color:#3a2c2a}
+html[data-theme="dawn"] .search,html[data-theme="dawn"] textarea,html[data-theme="dawn"] select,
+html[data-theme="dawn"] .field input,html[data-theme="dawn"] .stream-input,html[data-theme="dawn"] #editor-pass{
+ border:0; border-radius:18px; background:#fffaf8; color:#3a2c2a; box-shadow:inset 0 0 0 1px #ead8d2;
+}
+html[data-theme="dawn"] .chip{background:#f0d8d2; color:#3a2c2a; border-radius:999px}
+html[data-theme="dawn"] .legend,html[data-theme="dawn"] .ctl,html[data-theme="dawn"] .hot,html[data-theme="dawn"] .eta-panel{
+ background:#fffaf8f2; border:0; border-radius:22px; box-shadow:0 8px 18px #3a2c2a16; color:#3a2c2a;
+}
+html[data-theme="dawn"] .ui-chip{
+ background:#fffaf8; color:#9a5b62; border:0; border-radius:999px; box-shadow:0 4px 12px #3a2c2a16;
+}
+html[data-theme="dawn"] .ui-x{background:#f0d8d2; color:#3a2c2a; border-radius:50%}
+html[data-theme="dawn"] .refresh-ctl,html[data-theme="dawn"] .locate-ctl a.locate-btn,html[data-theme="dawn"] .leaflet-bar a{
+ background:#fffaf8; color:#9a5b62; border:0; border-radius:50%; box-shadow:0 4px 12px #3a2c2a20;
+}
+html[data-theme="dawn"] .leaflet-bar{border:0; box-shadow:none; background:transparent}
+html[data-theme="dawn"] .leaflet-bar a{margin-bottom:8px}
+html[data-theme="dawn"] .locate-ctl a.locate-btn.on{background:#9a5b62; color:#fffaf8}
+html[data-theme="dawn"] .legal a,html[data-theme="dawn"] .legal-links a{color:#9a5b62}
+html[data-theme="dawn"] .gate{background:#3a2c2a99}
+html[data-theme="dawn"] .gate .card{background:#fffaf8; border-radius:28px}
+html[data-theme="dawn"] .leaflet-popup-content-wrapper,html[data-theme="dawn"] .leaflet-popup-tip{
+ background:#fffaf8; color:#3a2c2a; border-radius:22px; box-shadow:0 10px 22px #3a2c2a20;
+}
+html[data-theme="dawn"] .tap-icons{background:#f8efe9; border:0; border-radius:18px}
+html[data-theme="dawn"] .tap-icon-svg svg{stroke:#9a5b62}
+html[data-theme="dawn"] .map-toast{background:#9a5b62; border-radius:999px}
+html[data-theme="dawn"] .tap-forecast-only{border-radius:16px}
+html[data-theme="dawn"] a:focus-visible,html[data-theme="dawn"] button:focus-visible,
+html[data-theme="dawn"] input:focus-visible,html[data-theme="dawn"] select:focus-visible{outline-color:#9a5b62}
+html[data-theme="dawn"] main:focus{outline:none}
+html[data-theme="dawn"] main:focus-visible{outline:3px solid #9a5b62; outline-offset:2px}
+
+html[data-theme="dawn"][data-layout="deck"] #preview-deck{background:#f8efe9; bottom:86px}
+html[data-theme="dawn"][data-layout="deck"] .deck-head{padding:14px 18px 6px}
+html[data-theme="dawn"][data-layout="deck"] .deck-head h2,
+html[data-theme="dawn"][data-layout="deck"] .deck-card h3,
+html[data-theme="dawn"][data-layout="deck"] .deck-prob strong,
+html[data-theme="dawn"][data-layout="deck"] .deck-when,
+html[data-theme="dawn"][data-layout="deck"] .deck-count{font-family:"Varela Round",sans-serif; font-weight:400}
+html[data-theme="dawn"][data-layout="deck"] .deck-card{
+ border:0; border-radius:32px; box-shadow:0 12px 28px #3a2c2a14;
+}
+html[data-theme="dawn"][data-layout="deck"] .deck-card-body{padding:16px}
+html[data-theme="dawn"][data-layout="deck"] .deck-card-kicker{font-weight:400}
+html[data-theme="dawn"][data-layout="deck"] .deck-sketch-wrap{background:#f6e6e1; border:0}
+html[data-theme="dawn"][data-layout="deck"] .deck-sketch-land{fill:#e2c8b4; stroke:#a48474}
+html[data-theme="dawn"][data-layout="deck"] .deck-sketch-dot{fill:#9a5b62}
+html[data-theme="dawn"][data-layout="deck"] .deck-safety{border-radius:18px; background:#f8efd4}
+html[data-theme="dawn"][data-layout="deck"] .deck-radar{border-radius:16px}
+html[data-theme="dawn"][data-layout="deck"] .deck-actions button,
+html[data-theme="dawn"][data-layout="deck"] .deck-step,
+html[data-theme="dawn"][data-layout="deck"] .deck-reopen{
+ border:0; border-radius:999px; box-shadow:0 4px 12px #3a2c2a10; font-weight:400;
+}
+html[data-theme="dawn"][data-layout="deck"] .deck-map{background:#9a5b62; color:#fffaf8}
+html[data-theme="dawn"][data-layout="deck"] .deck-step{background:#fffaf8}
+html[data-theme="dawn"][data-layout="deck"] .deck-dock{
+ left:12px; right:12px; bottom:10px; min-height:60px; border:0; border-radius:32px;
+ background:#fffaf8; box-shadow:0 10px 22px #3a2c2a16; padding:6px;
+}
+html[data-theme="dawn"][data-layout="deck"] .deck-dock button{border-radius:999px; font-weight:400; color:#6e5a56}
+html[data-theme="dawn"][data-layout="deck"] .deck-dock button.on{
+ color:#3a2c2a; background:#f0d8d2; box-shadow:none;
+}
+html[data-theme="dawn"][data-layout="deck"] .deck-more{
+ border:0; border-radius:24px; overflow:hidden; box-shadow:0 10px 22px #3a2c2a16; bottom:82px;
+}
+html[data-theme="dawn"][data-layout="deck"] .deck-more button{font-weight:400}
+html[data-theme="dawn"][data-layout="deck"] body:not(.deck-open) main{margin-bottom:86px}
+@media (max-width:599px){
+ html[data-theme="dawn"] header{margin:8px 10px 0; padding:10px 14px}
+ html[data-theme="dawn"] header h1{font-size:1.16rem}
+}

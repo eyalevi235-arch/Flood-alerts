@@ -1,0 +1,135 @@
+/* Oasis: warm sand and sage, cushioned cards, a low rounded header. */
+@font-face{font-family:"Varela Round";src:url("../fonts/VarelaRound-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+
+html[data-theme="oasis"]{
+ --preview-paper:#f3efe4; --preview-ink:#243024; --preview-muted:#5d6758;
+ --preview-accent:#4d7354; --preview-line:#e0d6c4; --preview-panel:#fffdf8; --preview-header:#dce8d6;
+ --preview-radius:26px; --preview-btn-radius:999px;
+}
+html[data-theme="oasis"] body,
+html[data-theme="oasis"] button,
+html[data-theme="oasis"] input,
+html[data-theme="oasis"] select,
+html[data-theme="oasis"] textarea{
+ font-family:"Varela Round","Noto Sans Hebrew",sans-serif; font-weight:400;
+}
+html[data-theme="oasis"] body{background:#f3efe4; color:#243024}
+html[data-theme="oasis"] header{
+ margin:10px 12px 0; padding:12px 16px; border:0; border-radius:26px;
+ background:#dce8d6; color:#243024; box-shadow:0 8px 18px #24302410;
+}
+html[data-theme="oasis"] header h1{font-family:"Varela Round",sans-serif; font-weight:400; font-size:1.28rem}
+html[data-theme="oasis"] header h1 span{display:none}
+html[data-theme="oasis"] header small{color:#4d7354; opacity:1}
+html[data-theme="oasis"] header .ui-chip-ims{
+ color:#243024; border:0; border-radius:999px; background:#fffdf8;
+ width:auto; min-width:0; height:28px; padding:0 12px; font-size:0; line-height:28px;
+}
+html[data-theme="oasis"] header .ui-chip-ims::after{content:"מקור"; font-size:12px}
+html[data-theme="oasis"] .ims-credit{
+ margin:8px 12px 0; border:0; border-radius:18px; background:#fffdf8; color:#5d6758; padding:8px 14px;
+}
+html[data-theme="oasis"] .ims-credit a{color:#4d7354}
+html[data-theme="oasis"] .radar-off-banner{
+ margin:8px 12px 0; border:0; border-radius:18px; background:#f3e0a4; color:#3a2c08;
+}
+html[data-theme="oasis"] main{background:#f3efe4}
+html[data-theme="oasis"] #p-map.on{padding:10px 12px 12px; background:#f3efe4}
+html[data-theme="oasis"] #map{inset:10px 12px 12px; border-radius:26px; overflow:hidden; box-shadow:0 10px 24px #2430241a}
+html[data-theme="oasis"] .leaflet-tile-pane,
+html[data-theme="oasis"] .leaflet-gl-layer{filter:saturate(.9) sepia(.08)}
+html[data-theme="oasis"] nav{
+ height:64px; margin:0 12px 10px; border:0; border-radius:26px;
+ background:#fffdf8; box-shadow:0 8px 20px #24302414;
+}
+html[data-theme="oasis"] nav button{color:#5d6758; font-size:13px}
+html[data-theme="oasis"] nav button.on{
+ color:#243024; background:#dce8d6; border-radius:999px; margin:8px 4px; border-top:0; box-shadow:none;
+}
+html[data-theme="oasis"] .legal{background:#fffdf8; color:#5d6758}
+html[data-theme="oasis"] .page{padding:18px 16px 28px}
+html[data-theme="oasis"] .card{
+ background:#fffdf8; border:0; border-radius:24px; box-shadow:0 8px 18px #24302410; padding:16px;
+}
+html[data-theme="oasis"] .card h2,html[data-theme="oasis"] .card h3{
+ font-family:"Varela Round",sans-serif; font-weight:400; font-size:1.28rem;
+}
+html[data-theme="oasis"] .muted{color:#5d6758}
+html[data-theme="oasis"] .btn{
+ background:#4d7354; color:#fffdf8; border:0; border-radius:999px; padding:11px 18px;
+}
+html[data-theme="oasis"] .btn.alt{background:#e7efe3; color:#243024}
+html[data-theme="oasis"] .search,html[data-theme="oasis"] textarea,html[data-theme="oasis"] select,
+html[data-theme="oasis"] .field input,html[data-theme="oasis"] .stream-input,html[data-theme="oasis"] #editor-pass{
+ border:0; border-radius:18px; background:#fffdf8; color:#243024; box-shadow:inset 0 0 0 1px #e0d6c4;
+}
+html[data-theme="oasis"] .chip{background:#e7efe3; color:#243024; border-radius:999px}
+html[data-theme="oasis"] .legend,html[data-theme="oasis"] .ctl,html[data-theme="oasis"] .hot,html[data-theme="oasis"] .eta-panel{
+ background:#fffdf8f2; border:0; border-radius:20px; box-shadow:0 8px 18px #24302416; color:#243024;
+}
+html[data-theme="oasis"] .ui-chip{
+ background:#fffdf8; color:#4d7354; border:0; border-radius:999px; box-shadow:0 4px 12px #24302416;
+}
+html[data-theme="oasis"] .ui-x{background:#dce8d6; color:#243024; border-radius:50%}
+html[data-theme="oasis"] .refresh-ctl,html[data-theme="oasis"] .locate-ctl a.locate-btn,html[data-theme="oasis"] .leaflet-bar a{
+ background:#fffdf8; color:#4d7354; border:0; border-radius:50%; box-shadow:0 4px 12px #24302420;
+}
+html[data-theme="oasis"] .leaflet-bar{border:0; box-shadow:none; background:transparent}
+html[data-theme="oasis"] .leaflet-bar a{margin-bottom:8px}
+html[data-theme="oasis"] .locate-ctl a.locate-btn.on{background:#4d7354; color:#fffdf8}
+html[data-theme="oasis"] .legal a,html[data-theme="oasis"] .legal-links a{color:#4d7354}
+html[data-theme="oasis"] .gate{background:#24302499}
+html[data-theme="oasis"] .gate .card{background:#fffdf8; border-radius:26px}
+html[data-theme="oasis"] .leaflet-popup-content-wrapper,html[data-theme="oasis"] .leaflet-popup-tip{
+ background:#fffdf8; color:#243024; border-radius:20px; box-shadow:0 10px 22px #24302420;
+}
+html[data-theme="oasis"] .tap-icons{background:#f3efe4; border:0; border-radius:18px}
+html[data-theme="oasis"] .tap-icon-svg svg{stroke:#4d7354}
+html[data-theme="oasis"] .map-toast{background:#4d7354; border-radius:999px}
+html[data-theme="oasis"] .tap-forecast-only{border-radius:16px}
+html[data-theme="oasis"] a:focus-visible,html[data-theme="oasis"] button:focus-visible,
+html[data-theme="oasis"] input:focus-visible,html[data-theme="oasis"] select:focus-visible{outline-color:#4d7354}
+html[data-theme="oasis"] main:focus{outline:none}
+html[data-theme="oasis"] main:focus-visible{outline:3px solid #4d7354; outline-offset:2px}
+
+html[data-theme="oasis"][data-layout="deck"] #preview-deck{background:#f3efe4; bottom:86px}
+html[data-theme="oasis"][data-layout="deck"] .deck-head{padding:14px 18px 6px}
+html[data-theme="oasis"][data-layout="deck"] .deck-head h2,
+html[data-theme="oasis"][data-layout="deck"] .deck-card h3,
+html[data-theme="oasis"][data-layout="deck"] .deck-prob strong,
+html[data-theme="oasis"][data-layout="deck"] .deck-when,
+html[data-theme="oasis"][data-layout="deck"] .deck-count{font-family:"Varela Round",sans-serif; font-weight:400}
+html[data-theme="oasis"][data-layout="deck"] .deck-card{
+ border:0; border-radius:28px; box-shadow:0 12px 26px #24302414;
+}
+html[data-theme="oasis"][data-layout="deck"] .deck-card-body{padding:16px}
+html[data-theme="oasis"][data-layout="deck"] .deck-card-kicker{font-weight:400}
+html[data-theme="oasis"][data-layout="deck"] .deck-sketch-wrap{background:#e7efe3; border:0}
+html[data-theme="oasis"][data-layout="deck"] .deck-sketch-land{fill:#d9c7a4; stroke:#8d7a58}
+html[data-theme="oasis"][data-layout="deck"] .deck-sketch-dot{fill:#4d7354}
+html[data-theme="oasis"][data-layout="deck"] .deck-safety{border-radius:16px; background:#f7efd2}
+html[data-theme="oasis"][data-layout="deck"] .deck-radar{border-radius:16px}
+html[data-theme="oasis"][data-layout="deck"] .deck-actions button,
+html[data-theme="oasis"][data-layout="deck"] .deck-step,
+html[data-theme="oasis"][data-layout="deck"] .deck-reopen{
+ border:0; border-radius:999px; box-shadow:0 4px 12px #24302410; font-weight:400;
+}
+html[data-theme="oasis"][data-layout="deck"] .deck-map{background:#4d7354; color:#fffdf8}
+html[data-theme="oasis"][data-layout="deck"] .deck-step{background:#fffdf8}
+html[data-theme="oasis"][data-layout="deck"] .deck-dock{
+ left:12px; right:12px; bottom:10px; min-height:60px; border:0; border-radius:28px;
+ background:#fffdf8; box-shadow:0 10px 22px #24302416; padding:6px;
+}
+html[data-theme="oasis"][data-layout="deck"] .deck-dock button{border-radius:999px; font-weight:400; color:#5d6758}
+html[data-theme="oasis"][data-layout="deck"] .deck-dock button.on{
+ color:#243024; background:#dce8d6; box-shadow:none;
+}
+html[data-theme="oasis"][data-layout="deck"] .deck-more{
+ border:0; border-radius:22px; overflow:hidden; box-shadow:0 10px 22px #24302416; bottom:82px;
+}
+html[data-theme="oasis"][data-layout="deck"] .deck-more button{font-weight:400}
+html[data-theme="oasis"][data-layout="deck"] body:not(.deck-open) main{margin-bottom:86px}
+@media (max-width:599px){
+ html[data-theme="oasis"] header{margin:8px 10px 0; padding:10px 14px}
+ html[data-theme="oasis"] header h1{font-size:1.16rem}
+}

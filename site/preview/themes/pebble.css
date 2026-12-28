@@ -1,0 +1,134 @@
+/* Pebble: cool river stones, mist paper, slate water. Soft pills and a floating dock. */
+@font-face{font-family:"Varela Round";src:url("../fonts/VarelaRound-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+
+html[data-theme="pebble"]{
+ --preview-paper:#e6eef0; --preview-ink:#243038; --preview-muted:#5c6c74;
+ --preview-accent:#3d6d78; --preview-line:#d0dde1; --preview-panel:#f8fbfc; --preview-header:#d5e4e8;
+ --preview-radius:28px; --preview-btn-radius:999px;
+}
+html[data-theme="pebble"] body,
+html[data-theme="pebble"] button,
+html[data-theme="pebble"] input,
+html[data-theme="pebble"] select,
+html[data-theme="pebble"] textarea{
+ font-family:"Varela Round","Noto Sans Hebrew",sans-serif; font-weight:400;
+}
+html[data-theme="pebble"] body{background:#e6eef0; color:#243038}
+html[data-theme="pebble"] header{
+ margin:10px 12px 0; padding:12px 16px; border:0; border-radius:24px;
+ background:#d5e4e8; color:#243038; box-shadow:0 8px 20px #24303812;
+}
+html[data-theme="pebble"] header h1{font-family:"Varela Round",sans-serif; font-weight:400; font-size:1.28rem}
+html[data-theme="pebble"] header h1 span{display:none}
+html[data-theme="pebble"] header small{color:#3d6d78; opacity:1}
+html[data-theme="pebble"] header .ui-chip-ims{
+ color:#243038; border:0; border-radius:999px; background:#f8fbfc;
+ width:auto; min-width:0; height:28px; padding:0 12px; font-size:0; line-height:28px;
+}
+html[data-theme="pebble"] header .ui-chip-ims::after{content:"מקור"; font-size:12px}
+html[data-theme="pebble"] .ims-credit{
+ margin:8px 12px 0; border:0; border-radius:18px; background:#f4f8f9; color:#5c6c74; padding:8px 14px;
+}
+html[data-theme="pebble"] .ims-credit a{color:#3d6d78}
+html[data-theme="pebble"] .radar-off-banner{
+ margin:8px 12px 0; border:0; border-radius:18px; background:#f6e2a8; color:#3a2a00;
+}
+html[data-theme="pebble"] main{background:#e6eef0}
+html[data-theme="pebble"] #p-map.on{padding:10px 12px 12px; background:#e6eef0}
+html[data-theme="pebble"] #map{inset:10px 12px 12px; border-radius:28px; overflow:hidden; box-shadow:0 10px 24px #2430381c}
+html[data-theme="pebble"] .leaflet-tile-pane,
+html[data-theme="pebble"] .leaflet-gl-layer{filter:saturate(.82) brightness(1.04)}
+html[data-theme="pebble"] nav{
+ height:64px; margin:0 12px 10px; border:0; border-radius:28px;
+ background:#f8fbfc; box-shadow:0 8px 22px #24303816;
+}
+html[data-theme="pebble"] nav button{color:#5c6c74; font-size:13px}
+html[data-theme="pebble"] nav button.on{
+ color:#243038; background:#d5e4e8; border-radius:999px; margin:8px 4px; border-top:0; box-shadow:none;
+}
+html[data-theme="pebble"] .legal{background:#f4f8f9; color:#5c6c74; border-radius:18px 18px 0 0}
+html[data-theme="pebble"] .page{padding:18px 16px 28px}
+html[data-theme="pebble"] .card{
+ background:#f8fbfc; border:0; border-radius:24px; box-shadow:0 8px 20px #24303810; padding:16px;
+}
+html[data-theme="pebble"] .card h2,html[data-theme="pebble"] .card h3{
+ font-family:"Varela Round",sans-serif; font-weight:400; font-size:1.28rem;
+}
+html[data-theme="pebble"] .muted{color:#5c6c74}
+html[data-theme="pebble"] .btn{
+ background:#3d6d78; color:#f8fbfc; border:0; border-radius:999px; padding:11px 18px;
+}
+html[data-theme="pebble"] .btn.alt{background:#d5e4e8; color:#243038}
+html[data-theme="pebble"] .search,html[data-theme="pebble"] textarea,html[data-theme="pebble"] select,
+html[data-theme="pebble"] .field input,html[data-theme="pebble"] .stream-input,html[data-theme="pebble"] #editor-pass{
+ border:0; border-radius:18px; background:#f8fbfc; color:#243038; box-shadow:inset 0 0 0 1px #d0dde1;
+}
+html[data-theme="pebble"] .chip{background:#d5e4e8; color:#243038; border-radius:999px}
+html[data-theme="pebble"] .legend,html[data-theme="pebble"] .ctl,html[data-theme="pebble"] .hot,html[data-theme="pebble"] .eta-panel{
+ background:#f8fbfcf2; border:0; border-radius:20px; box-shadow:0 8px 18px #24303818; color:#243038;
+}
+html[data-theme="pebble"] .ui-chip{
+ background:#f8fbfc; color:#3d6d78; border:0; border-radius:999px; box-shadow:0 4px 12px #24303818;
+}
+html[data-theme="pebble"] .ui-x{background:#d5e4e8; color:#243038; border-radius:50%}
+html[data-theme="pebble"] .refresh-ctl,html[data-theme="pebble"] .locate-ctl a.locate-btn,html[data-theme="pebble"] .leaflet-bar a{
+ background:#f8fbfc; color:#3d6d78; border:0; border-radius:50%; box-shadow:0 4px 12px #24303822;
+}
+html[data-theme="pebble"] .leaflet-bar{border:0; box-shadow:none; background:transparent}
+html[data-theme="pebble"] .leaflet-bar a{margin-bottom:8px}
+html[data-theme="pebble"] .locate-ctl a.locate-btn.on{background:#3d6d78; color:#f8fbfc}
+html[data-theme="pebble"] .legal a,html[data-theme="pebble"] .legal-links a{color:#3d6d78}
+html[data-theme="pebble"] .gate{background:#24303899}
+html[data-theme="pebble"] .gate .card{background:#f8fbfc; border-radius:28px}
+html[data-theme="pebble"] .leaflet-popup-content-wrapper,html[data-theme="pebble"] .leaflet-popup-tip{
+ background:#f8fbfc; color:#243038; border-radius:20px; box-shadow:0 10px 24px #24303822;
+}
+html[data-theme="pebble"] .tap-icons{background:#e6eef0; border:0; border-radius:18px}
+html[data-theme="pebble"] .tap-icon-svg svg{stroke:#3d6d78}
+html[data-theme="pebble"] .map-toast{background:#3d6d78; border-radius:999px}
+html[data-theme="pebble"] .tap-forecast-only{border-radius:16px}
+html[data-theme="pebble"] a:focus-visible,html[data-theme="pebble"] button:focus-visible,
+html[data-theme="pebble"] input:focus-visible,html[data-theme="pebble"] select:focus-visible{outline-color:#3d6d78}
+html[data-theme="pebble"] main:focus{outline:none}
+html[data-theme="pebble"] main:focus-visible{outline:3px solid #3d6d78; outline-offset:2px}
+
+html[data-theme="pebble"][data-layout="deck"] #preview-deck{background:#e6eef0; bottom:86px}
+html[data-theme="pebble"][data-layout="deck"] .deck-head{padding:14px 18px 6px}
+html[data-theme="pebble"][data-layout="deck"] .deck-head h2,
+html[data-theme="pebble"][data-layout="deck"] .deck-card h3,
+html[data-theme="pebble"][data-layout="deck"] .deck-prob strong,
+html[data-theme="pebble"][data-layout="deck"] .deck-when,
+html[data-theme="pebble"][data-layout="deck"] .deck-count{font-family:"Varela Round",sans-serif; font-weight:400}
+html[data-theme="pebble"][data-layout="deck"] .deck-card{
+ border:0; border-radius:30px; box-shadow:0 12px 28px #24303816;
+}
+html[data-theme="pebble"][data-layout="deck"] .deck-card-body{padding:16px 16px 16px}
+html[data-theme="pebble"][data-layout="deck"] .deck-card-kicker{font-weight:400}
+html[data-theme="pebble"][data-layout="deck"] .deck-sketch-wrap{background:#e4eef1; border:0}
+html[data-theme="pebble"][data-layout="deck"] .deck-sketch-dot{fill:#3d6d78}
+html[data-theme="pebble"][data-layout="deck"] .deck-safety{border-radius:16px; background:#f8efd0}
+html[data-theme="pebble"][data-layout="deck"] .deck-radar{border-radius:16px}
+html[data-theme="pebble"][data-layout="deck"] .deck-actions button,
+html[data-theme="pebble"][data-layout="deck"] .deck-step,
+html[data-theme="pebble"][data-layout="deck"] .deck-reopen{
+ border:0; border-radius:999px; box-shadow:0 4px 12px #24303812; font-weight:400;
+}
+html[data-theme="pebble"][data-layout="deck"] .deck-map{background:#3d6d78; color:#f8fbfc}
+html[data-theme="pebble"][data-layout="deck"] .deck-step{background:#f8fbfc}
+html[data-theme="pebble"][data-layout="deck"] .deck-dock{
+ left:12px; right:12px; bottom:10px; min-height:60px; border:0; border-radius:30px;
+ background:#f8fbfc; box-shadow:0 10px 24px #24303818; padding:6px;
+}
+html[data-theme="pebble"][data-layout="deck"] .deck-dock button{border-radius:999px; font-weight:400; color:#5c6c74}
+html[data-theme="pebble"][data-layout="deck"] .deck-dock button.on{
+ color:#243038; background:#d5e4e8; box-shadow:none;
+}
+html[data-theme="pebble"][data-layout="deck"] .deck-more{
+ border:0; border-radius:24px; overflow:hidden; box-shadow:0 10px 24px #24303818; bottom:82px;
+}
+html[data-theme="pebble"][data-layout="deck"] .deck-more button{font-weight:400}
+html[data-theme="pebble"][data-layout="deck"] body:not(.deck-open) main{margin-bottom:86px}
+@media (max-width:599px){
+ html[data-theme="pebble"] header{margin:8px 10px 0; padding:10px 14px}
+ html[data-theme="pebble"] header h1{font-size:1.16rem}
+}

@@ -1,12 +1,12 @@
 /* Opt-in preview loader. Default visits do nothing: no theme, no layout, no extra CSS.
-   Preview only via ?theme=canyon|night|trail|limestone and/or
+   Preview only via ?theme=canyon|night|trail|limestone|pebble|oasis|dawn and/or
    ?layout=atlas|briefing|regions|deck|planner|sheet|hours.
    ?theme=field remains an alias of trail. Combinations are allowed. Unknown values are ignored. */
 (function () {
   'use strict';
-  var THEMES = {canyon: 'canyon', night: 'night', trail: 'trail', field: 'trail', limestone: 'limestone'};
+  var THEMES = {canyon: 'canyon', night: 'night', trail: 'trail', field: 'trail', limestone: 'limestone', pebble: 'pebble', oasis: 'oasis', dawn: 'dawn'};
   var LAYOUTS = {atlas: 1, briefing: 1, regions: 1, deck: 1, planner: 1, sheet: 1, hours: 1};
-  var THEME_BASE = {canyon: 'topo', night: 'sat', trail: 'ofm', limestone: 'ofm'};
+  var THEME_BASE = {canyon: 'topo', night: 'sat', trail: 'ofm', limestone: 'ofm', pebble: 'ofm', oasis: 'topo', dawn: 'ofm'};
   var params;
   try { params = new URLSearchParams(location.search); } catch (e) { return; }
   var theme = THEMES[params.get('theme') || ''] || '';
