@@ -113,8 +113,9 @@ html[data-theme="oasis"] main:focus-visible{outline:3px solid #4d7354; outline-o
 html[data-theme="oasis"][data-layout="deck"] #preview-deck{
  background:#f3efe4; bottom:0; padding-bottom:84px;
 }
-html[data-theme="oasis"][data-layout="deck"] .deck-head{padding:16px 20px 4px}
-html[data-theme="oasis"][data-layout="deck"] .deck-head h2{font-size:1.7rem; line-height:1.15}
+html[data-theme="oasis"][data-layout="deck"] .deck-head{padding:14px 20px 2px}
+html[data-theme="oasis"][data-layout="deck"] .deck-head h2{font-size:1.55rem; line-height:1.15}
+html[data-theme="oasis"][data-layout="deck"] .deck-head .oasis-radar-open{margin-top:8px}
 html[data-theme="oasis"][data-layout="deck"] .deck-kicker{margin-top:6px; font-size:12px; color:#5d6758}
 html[data-theme="oasis"][data-layout="deck"] .deck-overview{margin-top:8px}
 html[data-theme="oasis"][data-layout="deck"] .deck-overview-line{
@@ -163,7 +164,7 @@ html[data-theme="oasis"][data-layout="deck"] .deck-more{
  border:0; border-radius:22px; overflow:hidden; box-shadow:0 10px 22px #24302416; bottom:82px;
 }
 html[data-theme="oasis"][data-layout="deck"] .deck-more button{font-weight:400}
-html[data-theme="oasis"][data-layout="deck"] body:not(.deck-open) main{margin-bottom:128px}
+html[data-theme="oasis"][data-layout="deck"] body:not(.deck-open) main{margin-bottom:84px}
 html[data-theme="oasis"][data-layout="deck"] .page{padding-bottom:36px}
 @media (max-width:599px){
  html[data-theme="oasis"] header{margin:8px 10px 0; padding:10px 14px}

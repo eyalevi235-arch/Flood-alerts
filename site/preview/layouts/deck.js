@@ -99,11 +99,6 @@
   function textOf(node) {
     return node ? String(node.textContent || '').replace(/\s+/g, ' ').trim() : '';
   }
-  function radarText() {
-    var ban = document.getElementById('radar-off-banner');
-    if (ban && !ban.hidden && ban.textContent) return ban.textContent.trim();
-    return '';
-  }
   function riskColor(probText) {
     var n = parseInt(probText, 10);
     if (!isFinite(n)) return '#bbb';
@@ -278,14 +273,12 @@
     while (overview.firstChild) overview.removeChild(overview.firstChild);
     var hdr = textOf(document.getElementById('hdr'));
     if (hdr) addLine(overview, 'deck-kicker', hdr);
-    if (radarText()) addLine(overview, 'deck-radar', radarText());
     var bits = [];
     if (hot.length) bits.push(hot.length + ' נחלים ברשימת הסיכון');
     else if (hotMuted) bits.push(hotMuted);
     if (eta.length === 1) bits.push('נקודה אחת עם זרימה או הגעה קרובה');
     else if (eta.length) bits.push(eta.length + ' נקודות עם זרימה או הגעה קרובה');
     else if (etaMuted) bits.push(etaMuted);
-    if (south.length) bits.push('הכרטיסים נפתחים במדבר יהודה ובדרום');
     if (south[0]) bits.push(south[0].name + ' · ' + (south[0].prob || ''));
     bits.forEach(function (line) { addLine(overview, 'deck-overview-line', line); });
   }
@@ -438,8 +431,13 @@
     count.textContent = slides.length ? (index + 1) + ' מתוך ' + slides.length : '';
     prev.disabled = index <= 0;
     next.disabled = index >= slides.length - 1;
+    var page = syncPager.page || (location.hash || '').slice(1) || 'map';
+    var current = !root.hidden ? 'deck' : (page === 'points' || page === 'alerts' || page === 'map' ? page : 'more');
     dock.querySelectorAll('button').forEach(function (b) {
-      b.classList.toggle('on', b.dataset.deck === 'deck' && !root.hidden);
+      var on = b.dataset.deck === current;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
     });
   }
   function goTo(nextIndex, animate) {
@@ -558,12 +556,18 @@
     var btn = ev.target.closest('button[data-deck]');
     if (!btn) return;
     if (btn.dataset.deck === 'deck') { setOpen(true); return; }
-    if (btn.dataset.deck === 'more') { more.hidden = !more.hidden; return; }
+    if (btn.dataset.deck === 'more') { more.hidden = !more.hidden; syncPager(); return; }
+    syncPager.page = btn.dataset.deck;
     goPage(btn.dataset.deck);
+    syncPager();
   });
   more.addEventListener('click', function (ev) {
     var btn = ev.target.closest('button[data-page]');
-    if (btn) goPage(btn.dataset.page);
+    if (btn) {
+      syncPager.page = btn.dataset.page;
+      goPage(btn.dataset.page);
+      syncPager();
+    }
   });
   reopen.addEventListener('click', function () { setOpen(true); });
 
@@ -572,6 +576,7 @@
     var wrapped = function (p) {
       orig(p);
       if (p && p !== 'map') setOpen(false);
+      else syncPager();
     };
     wrapped.__deckWrapped = 1;
     window.show = wrapped;

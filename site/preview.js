@@ -1,24 +1,17 @@
-/* Opt-in preview loader. Default visits do nothing: no theme, no layout, no extra CSS.
-   Preview only via ?theme=canyon|night|trail|limestone|pebble|oasis|dawn and/or
-   ?layout=atlas|briefing|regions|deck|planner|sheet|hours.
-   ?theme=field remains an alias of trail. Combinations are allowed. Unknown values are ignored. */
+/* Site design.
+   DEFAULT_DESIGN is the one place that chooses the shipped design.
+   Set it to 'classic' to restore the previous site for everyone.
+   Visitors cannot switch designs from the page or from the URL. */
 (function () {
   'use strict';
-  var THEMES = {canyon: 'canyon', night: 'night', trail: 'trail', field: 'trail', limestone: 'limestone', pebble: 'pebble', oasis: 'oasis', dawn: 'dawn'};
-  var LAYOUTS = {atlas: 1, briefing: 1, regions: 1, deck: 1, planner: 1, sheet: 1, hours: 1};
-  var THEME_BASE = {canyon: 'topo', night: 'sat', trail: 'ofm', limestone: 'ofm', pebble: 'ofm', oasis: 'topo', dawn: 'ofm'};
-  var params;
-  try { params = new URLSearchParams(location.search); } catch (e) { return; }
-  var theme = THEMES[params.get('theme') || ''] || '';
-  var layout = params.get('layout') || '';
-  if (!LAYOUTS[layout]) layout = '';
-  if (!theme && !layout) return;
-  var hadSavedBase = false;
-  try { hadSavedBase = !!localStorage.getItem('basemap'); } catch (e) {}
+  var DEFAULT_DESIGN = 'oasis';
+  if (DEFAULT_DESIGN !== 'oasis') return;
 
   var root = document.documentElement;
-  if (theme) root.setAttribute('data-theme', theme);
-  if (layout) root.setAttribute('data-layout', layout);
+  root.setAttribute('data-theme', 'oasis');
+  root.setAttribute('data-layout', 'deck');
+  var hadSavedBase = false;
+  try { hadSavedBase = !!localStorage.getItem('basemap'); } catch (e) {}
 
   function addCss(href, onload) {
     var link = document.createElement('link');
@@ -47,8 +40,9 @@
     })();
   }
 
-  if (theme) addCss('./preview/themes/' + theme + '.css', watchMapSize);
-  if (layout) addCss('./preview/layouts/' + layout + '.css', watchMapSize);
+  addCss('./preview/themes/oasis.css', watchMapSize);
+  addCss('./preview/layouts/deck.css', watchMapSize);
+  addCss('./preview/radar.css');
 
   if (window.L && typeof L.map === 'function' && !L.__floodPreviewHooked) {
     L.__floodPreviewHooked = 1;
@@ -63,7 +57,7 @@
 
   var appliedBase = false;
   function applyThemeBasemap() {
-    if (appliedBase || !theme || typeof setMainBase !== 'function') return;
+    if (appliedBase || typeof setMainBase !== 'function') return;
     if (!document.querySelector('#map.leaflet-container')) return;
     var el = mapEl();
     if (!el || el.clientHeight < 40) return;
@@ -72,13 +66,12 @@
       bumpMap();
       return;
     }
-    var kind = THEME_BASE[theme];
     var original = setMainBase;
     setMainBase = function (next) {
       original(next);
       try { localStorage.removeItem('basemap'); } catch (e) {}
     };
-    setMainBase(kind);
+    setMainBase('topo');
     setMainBase = original;
     bumpMap();
   }
@@ -89,19 +82,16 @@
     if (ev.target && ev.target.id === 'gate-ok') setTimeout(watchMapSize, 40);
   });
 
-  if (!layout) return;
-  function loadLayout() {
+  function loadDeck() {
     var s = document.createElement('script');
-    s.src = './preview/layouts/' + layout + '.js';
+    s.src = './preview/layouts/deck.js';
     s.addEventListener('load', function () {
-      if (theme !== 'oasis' || layout !== 'deck') return;
-      addCss('./preview/radar.css');
       var radar = document.createElement('script');
       radar.src = './preview/radar.js';
       document.body.appendChild(radar);
     });
     document.body.appendChild(s);
   }
-  if (document.body) loadLayout();
-  else document.addEventListener('DOMContentLoaded', loadLayout);
+  if (document.body) loadDeck();
+  else document.addEventListener('DOMContentLoaded', loadDeck);
 })();

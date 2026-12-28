@@ -1,6 +1,6 @@
-/* Oasis deck radar on the main map. Loaded only for ?theme=oasis&layout=deck.
-   The frame feed is fetched when radar view opens. A missing or stale feed
-   shows that the radar image is unavailable. Sample frames are never used.
+/* Oasis deck radar on the main map.
+   The button stays hidden until a fresh frame feed exists.
+   Frames load only when the radar view opens. Sample frames are never used.
    Basins and streams stay the site's own layers; the radar sits underneath. */
 (function () {
   'use strict';
@@ -177,6 +177,7 @@
   openBtn.id = 'oasis-radar-open';
   openBtn.className = 'oasis-radar-open';
   openBtn.textContent = 'מכ״ם גשם';
+  openBtn.hidden = true;
 
   var bar = document.createElement('section');
   bar.id = 'oasis-radar';
@@ -274,6 +275,20 @@
     if (headEl && openBtn.parentNode !== headEl) headEl.appendChild(openBtn);
   }
 
+  function probeFeed() {
+    fetch(FEED, {cache: 'no-store'}).then(function (res) {
+      if (!res.ok) throw new Error('missing');
+      return res.json();
+    }).then(function (data) {
+      if (!validManifest(data)) throw new Error('stale');
+      openBtn.hidden = false;
+      placeOpenButton();
+    }).catch(function () {
+      openBtn.hidden = true;
+      if (open) closeRadar();
+    });
+  }
+
   function openRadar() {
     placeOpenButton();
     open = true;
@@ -345,4 +360,5 @@
       if (openBtn.parentNode || ++tries > 40) clearInterval(wait);
     }, 100);
   }
+  probeFeed();
 })();

@@ -1,7 +1,10 @@
 /* Oasis deck rain radar on the main map. Loaded only with ?theme=oasis&layout=deck. */
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-open[hidden]{display:none}
+html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #map .leaflet-overlay-pane path[fill-opacity="0.1"]{fill-opacity:0.03}
+html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #map .leaflet-overlay-pane path[fill-opacity="0.08"]{fill-opacity:0.03}
 html[data-theme="oasis"][data-layout="deck"] .oasis-radar-open{
  display:inline-flex; align-items:center; justify-content:center;
- margin-top:10px; min-height:40px; padding:8px 16px;
+ margin-top:8px; min-height:40px; padding:8px 16px;
  border:0; border-radius:999px; background:#4d7354; color:#fffdf8;
  font:inherit; cursor:pointer; box-shadow:0 6px 14px #24302418;
 }
@@ -46,7 +49,12 @@ html[data-theme="oasis"][data-layout="deck"] .oasis-radar-legend{
 }
 html[data-theme="oasis"][data-layout="deck"] .oasis-radar-legend-bar{
  flex:1; height:10px; border-radius:999px;
- background:linear-gradient(to left, #00d4ff, #1a6dff, #1ad12a, #f0e000, #ff8a00, #e02020, #c000a0);
+ background:linear-gradient(to left,
+  #15e0ee 0 7%, #0c93ff 7% 14%, #1600cd 14% 21%,
+  #10f20a 21% 28%, #06c400 28% 36%, #098d04 36% 43%,
+  #f5fd09 43% 50%, #e6bf02 50% 57%, #ff8e04 57% 64%,
+  #ff0101 64% 71%, #ca0107 71% 79%, #aa0b10 79% 86%,
+  #e80ae7 86% 93%, #9b55c5 93% 100%);
 }
 html[data-theme="oasis"][data-layout="deck"] .oasis-radar-credit{
  margin:0; color:#5d6758; font-size:12px;
