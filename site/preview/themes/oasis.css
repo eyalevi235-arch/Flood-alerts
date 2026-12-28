@@ -107,8 +107,8 @@ html[data-theme="oasis"] .map-toast{background:#4d7354; border-radius:999px}
 html[data-theme="oasis"] .tap-forecast-only{border-radius:16px}
 html[data-theme="oasis"] a:focus-visible,html[data-theme="oasis"] button:focus-visible,
 html[data-theme="oasis"] input:focus-visible,html[data-theme="oasis"] select:focus-visible{outline-color:#4d7354}
-html[data-theme="oasis"] main:focus{outline:none}
-html[data-theme="oasis"] main:focus-visible{outline:3px solid #4d7354; outline-offset:2px}
+html[data-theme="oasis"] main:focus,
+html[data-theme="oasis"] main:focus-visible{outline:none}
 
 html[data-theme="oasis"][data-layout="deck"] #preview-deck{
  background:#f3efe4; bottom:0; padding-bottom:84px;

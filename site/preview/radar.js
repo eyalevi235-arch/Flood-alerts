@@ -8,7 +8,7 @@
   if (root.getAttribute('data-theme') !== 'oasis' || root.getAttribute('data-layout') !== 'deck') return;
 
   var FEED = 'https://raw.githubusercontent.com/eyalevi235-arch/Flood-alerts/radar-live/radar_live/frames/manifest.json';
-  var STALE_MS = 40 * 60 * 1000;
+  var STALE_MS = 90 * 60 * 1000;
   var PLAY_MS = 700;
   var overlay = null;
   var frames = [];
