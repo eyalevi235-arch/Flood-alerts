@@ -1,0 +1,89 @@
+/* Oasis deck rain radar on the main map. Loaded only with ?theme=oasis&layout=deck. */
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-open[hidden]{display:none}
+html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #map .leaflet-overlay-pane path[fill-opacity="0.1"]{fill-opacity:0.03}
+html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #map .leaflet-overlay-pane path[fill-opacity="0.08"]{fill-opacity:0.03}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-open{
+ display:inline-flex; align-items:center; justify-content:center;
+ margin-top:8px; min-height:40px; padding:8px 16px;
+ border:0; border-radius:999px; background:#4d7354; color:#fffdf8;
+ font:inherit; cursor:pointer; box-shadow:0 6px 14px #24302418;
+}
+html[data-theme="oasis"][data-layout="deck"] #oasis-radar{
+ position:fixed; z-index:1300; left:12px; right:12px; bottom:86px;
+ display:flex; flex-direction:column; gap:6px;
+ padding:10px 12px 10px; border-radius:22px;
+ background:#fffdf8f2; color:#243024; box-shadow:0 10px 22px #24302422;
+}
+html[data-theme="oasis"][data-layout="deck"] #oasis-radar[hidden]{display:none}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-head{
+ display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-head h2{
+ margin:0; font-family:"Varela Round",sans-serif; font-weight:400; font-size:1.15rem;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-close,
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-play,
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-toggle{
+ min-height:36px; padding:6px 12px; border:0; border-radius:999px;
+ background:#dce8d6; color:#243024; font:inherit; cursor:pointer;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-empty{
+ margin:4px 2px; color:#243024; font-size:0.98rem; line-height:1.4;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-time{
+ margin:0; color:#243024; font-size:0.98rem;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-controls,
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-tools{
+ display:flex; align-items:center; gap:8px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-controls input,
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-opacity input{
+ flex:1; accent-color:#4d7354; min-width:0;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-opacity{
+ display:flex; align-items:center; gap:6px; flex:1; color:#5d6758; font-size:13px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-legend{
+ display:flex; align-items:center; gap:8px; color:#243024; font-size:12px;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-legend-bar{
+ flex:1; height:10px; border-radius:999px;
+ background:linear-gradient(to left,
+  #15e0ee 0 7%, #0c93ff 7% 14%, #1600cd 14% 21%,
+  #10f20a 21% 28%, #06c400 28% 36%, #098d04 36% 43%,
+  #f5fd09 43% 50%, #e6bf02 50% 57%, #ff8e04 57% 64%,
+  #ff0101 64% 71%, #ca0107 71% 79%, #aa0b10 79% 86%,
+  #e80ae7 86% 93%, #9b55c5 93% 100%);
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-credit{
+ margin:0; color:#5d6758; font-size:12px;
+}
+html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #map{
+ bottom:168px;
+}
+@media (max-width:899px){
+ html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #p-map .ui-chip-legend{
+  position:fixed; bottom:286px; top:auto; right:22px; z-index:1260;
+ }
+ html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on .ui-chip-legal,
+ html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on:has(#p-map.on) .ui-chip-legal{
+  bottom:286px; top:auto; right:58px;
+ }
+}
+@media (min-width:900px){
+ html[data-theme="oasis"][data-layout="deck"] body.deck-open #oasis-radar{
+  left:16px; right:calc(58% + 16px); bottom:86px;
+ }
+ html[data-theme="oasis"][data-layout="deck"] body:not(.deck-open) #oasis-radar{
+  left:16px; right:auto; width:min(520px, calc(100% - 32px)); bottom:86px;
+ }
+ html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #map{bottom:176px}
+ html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #p-map .ui-chip-legend{
+  bottom:188px; top:auto; right:22px;
+ }
+ html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on .ui-chip-legal,
+ html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on:has(#p-map.on) .ui-chip-legal{
+  left:calc(42vw - 108px); right:auto; bottom:304px;
+ }
+}
