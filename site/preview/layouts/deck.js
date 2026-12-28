@@ -448,7 +448,7 @@
     index = Math.max(0, Math.min(slides.length - 1, nextIndex));
     applyOffset(offsetFor(index), animate);
     syncPager();
-    if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) {
+    if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches && !document.body.classList.contains('oasis-radar-on')) {
       var card = cards[index];
       if (card && (card.node || card.ll)) {
         setTimeout(function () {

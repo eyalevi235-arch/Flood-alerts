@@ -1,6 +1,7 @@
-/* Oasis deck radar panel. Loaded only for ?theme=oasis&layout=deck.
-   The frame feed is fetched when the panel opens. A missing or stale feed
-   shows that the radar image is unavailable. Sample frames are never used. */
+/* Oasis deck radar on the main map. Loaded only for ?theme=oasis&layout=deck.
+   The frame feed is fetched when radar view opens. A missing or stale feed
+   shows that the radar image is unavailable. Sample frames are never used.
+   Basins and streams stay the site's own layers; the radar sits underneath. */
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -8,14 +9,20 @@
 
   var FEED = 'https://raw.githubusercontent.com/eyalevi235-arch/Flood-alerts/radar-live/radar_live/frames/manifest.json';
   var STALE_MS = 40 * 60 * 1000;
-  var ISRAEL = [[29.45, 34.15], [33.40, 35.95]];
   var PLAY_MS = 700;
-  var map = null;
   var overlay = null;
   var frames = [];
   var index = 0;
   var timer = 0;
   var loading = false;
+  var open = false;
+  var radarOn = true;
+  var opacity = 0.38;
+  var basinsWas = null;
+
+  function mainMap() {
+    return window.__floodPreviewMap || null;
+  }
 
   function israelTime(iso) {
     return new Intl.DateTimeFormat('he-IL', {
@@ -39,22 +46,57 @@
     playBtn.setAttribute('aria-pressed', 'false');
   }
 
-  function showFrame(next) {
-    if (!frames.length || !map) return;
-    index = (next + frames.length) % frames.length;
+  function ensurePane(map) {
+    if (map.getPane('radarPane')) return;
+    var pane = map.createPane('radarPane');
+    pane.style.zIndex = 350;
+    pane.style.pointerEvents = 'none';
+  }
+
+  function paintRadar() {
+    var map = mainMap();
+    if (!map || !frames.length) return;
+    ensurePane(map);
     var frame = frames[index];
-    if (overlay) map.removeLayer(overlay);
-    overlay = L.imageOverlay(frame.url, frame.bounds, {opacity: 0.88, interactive: false, alt: ''});
-    overlay.addTo(map);
+    if (!overlay) {
+      overlay = L.imageOverlay(frame.url, frame.bounds, {
+        pane: 'radarPane',
+        opacity: radarOn ? opacity : 0,
+        interactive: false,
+        alt: ''
+      });
+    } else {
+      overlay.setUrl(frame.url);
+      overlay.setOpacity(radarOn ? opacity : 0);
+    }
+    if (radarOn) {
+      if (!map.hasLayer(overlay)) overlay.addTo(map);
+    } else if (map.hasLayer(overlay)) {
+      map.removeLayer(overlay);
+    }
+    if (typeof raiseOverlays === 'function') raiseOverlays();
     timeEl.textContent = israelTime(frame.utc);
     scrub.value = String(index);
     scrub.setAttribute('aria-valuetext', israelTime(frame.utc));
   }
 
+  function showFrame(next) {
+    if (!frames.length) return;
+    index = (next + frames.length) % frames.length;
+    paintRadar();
+  }
+
+  function clearRadar() {
+    var map = mainMap();
+    if (overlay && map && map.hasLayer(overlay)) map.removeLayer(overlay);
+    overlay = null;
+  }
+
   function setUnavailable() {
     stopPlay();
     frames = [];
-    stage.hidden = true;
+    clearRadar();
+    live.hidden = true;
     empty.hidden = false;
     empty.textContent = 'תמונת המכ״ם אינה זמינה כרגע';
   }
@@ -71,18 +113,32 @@
     });
   }
 
-  function ensureMap(bounds) {
-    if (map) {
-      map.invalidateSize();
-      map.fitBounds(ISRAEL, {padding: [8, 8]});
-      return;
+  function showBasins() {
+    var box = document.getElementById('basins');
+    if (!box) return;
+    if (basinsWas === null) basinsWas = box.checked;
+    if (!box.checked) {
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+    } else if (typeof applyBasinsVisibility === 'function') {
+      applyBasinsVisibility();
     }
-    map = L.map(mapEl, {zoomControl: true, attributionControl: true, scrollWheelZoom: false});
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 12,
-      attribution: 'Tiles &copy; Esri'
-    }).addTo(map);
-    map.fitBounds(ISRAEL, {padding: [8, 8]});
+  }
+
+  function restoreBasins() {
+    var box = document.getElementById('basins');
+    if (!box || basinsWas === null) return;
+    if (box.checked !== basinsWas) {
+      box.checked = basinsWas;
+      box.dispatchEvent(new Event('change'));
+    }
+    basinsWas = null;
+  }
+
+  function showMap() {
+    if (window.innerWidth >= 900) return;
+    var btn = document.querySelector('.deck-dock button[data-deck="map"]');
+    if (btn) btn.click();
   }
 
   function loadFeed() {
@@ -90,7 +146,7 @@
     loading = true;
     empty.hidden = false;
     empty.textContent = 'טוען את תמונת המכ״ם';
-    stage.hidden = true;
+    live.hidden = true;
     fetch(FEED, {cache: 'no-store'}).then(function (res) {
       if (!res.ok) throw new Error('missing');
       return res.json();
@@ -102,11 +158,13 @@
         return {utc: frame.utc, url: base + frame.file, bounds: bounds};
       });
       empty.hidden = true;
-      stage.hidden = false;
+      live.hidden = false;
       scrub.max = String(frames.length - 1);
-      ensureMap(bounds);
-      showFrame(frames.length - 1);
-      setTimeout(function () { if (map) map.invalidateSize(); }, 60);
+      radarOn = true;
+      toggleBtn.textContent = 'הסתר מכ״ם';
+      toggleBtn.setAttribute('aria-pressed', 'true');
+      index = frames.length - 1;
+      paintRadar();
     }).catch(function () {
       setUnavailable();
     }).then(function () {
@@ -120,15 +178,11 @@
   openBtn.className = 'oasis-radar-open';
   openBtn.textContent = 'מכ״ם גשם';
 
-  var panel = document.createElement('section');
-  panel.id = 'oasis-radar';
-  panel.hidden = true;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-labelledby', 'oasis-radar-title');
+  var bar = document.createElement('section');
+  bar.id = 'oasis-radar';
+  bar.hidden = true;
+  bar.setAttribute('aria-labelledby', 'oasis-radar-title');
 
-  var sheet = document.createElement('div');
-  sheet.className = 'oasis-radar-sheet';
   var head = document.createElement('div');
   head.className = 'oasis-radar-head';
   var title = document.createElement('h2');
@@ -137,7 +191,6 @@
   var closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'oasis-radar-close';
-  closeBtn.setAttribute('aria-label', 'סגירה');
   closeBtn.textContent = 'סגירה';
   head.appendChild(title);
   head.appendChild(closeBtn);
@@ -146,15 +199,9 @@
   empty.className = 'oasis-radar-empty';
   empty.hidden = true;
 
-  var stage = document.createElement('div');
-  stage.className = 'oasis-radar-stage';
-  stage.hidden = true;
-  var mapEl = document.createElement('div');
-  mapEl.id = 'oasis-radar-map';
-  mapEl.setAttribute('aria-label', 'מפת מכ״ם גשם');
-  var note = document.createElement('p');
-  note.className = 'oasis-radar-note';
-  note.textContent = 'גשם בעשר הדקות שלפני זמן התמונה';
+  var live = document.createElement('div');
+  live.className = 'oasis-radar-live';
+  live.hidden = true;
   var timeEl = document.createElement('p');
   timeEl.className = 'oasis-radar-time';
   timeEl.id = 'oasis-radar-time';
@@ -174,14 +221,34 @@
   controls.appendChild(playBtn);
   controls.appendChild(scrub);
 
+  var tools = document.createElement('div');
+  tools.className = 'oasis-radar-tools';
+  var toggleBtn = document.createElement('button');
+  toggleBtn.type = 'button';
+  toggleBtn.className = 'oasis-radar-toggle';
+  toggleBtn.textContent = 'הסתר מכ״ם';
+  toggleBtn.setAttribute('aria-pressed', 'true');
+  var opacityLabel = document.createElement('label');
+  opacityLabel.className = 'oasis-radar-opacity';
+  opacityLabel.textContent = 'שקיפות';
+  var opacityInput = document.createElement('input');
+  opacityInput.type = 'range';
+  opacityInput.min = '20';
+  opacityInput.max = '90';
+  opacityInput.value = '38';
+  opacityInput.setAttribute('aria-label', 'שקיפות המכ״ם');
+  opacityLabel.appendChild(opacityInput);
+  tools.appendChild(toggleBtn);
+  tools.appendChild(opacityLabel);
+
   var legend = document.createElement('div');
   legend.className = 'oasis-radar-legend';
   legend.setAttribute('aria-label', 'עוצמת הגשם, מחלש עד חזק');
+  var weak = document.createElement('span');
+  weak.textContent = 'חלש';
   var legendBar = document.createElement('span');
   legendBar.className = 'oasis-radar-legend-bar';
   legendBar.setAttribute('aria-hidden', 'true');
-  var weak = document.createElement('span');
-  weak.textContent = 'חלש';
   var strong = document.createElement('span');
   strong.textContent = 'חזק';
   legend.appendChild(weak);
@@ -192,45 +259,58 @@
   credit.className = 'oasis-radar-credit';
   credit.textContent = 'מקור: השירות המטאורולוגי';
 
-  stage.appendChild(mapEl);
-  stage.appendChild(note);
-  stage.appendChild(timeEl);
-  stage.appendChild(controls);
-  stage.appendChild(legend);
-  sheet.appendChild(head);
-  sheet.appendChild(empty);
-  sheet.appendChild(stage);
-  sheet.appendChild(credit);
-  panel.appendChild(sheet);
-  document.body.appendChild(panel);
+  live.appendChild(timeEl);
+  live.appendChild(controls);
+  live.appendChild(tools);
+  live.appendChild(legend);
+  bar.appendChild(head);
+  bar.appendChild(empty);
+  bar.appendChild(live);
+  bar.appendChild(credit);
+  document.body.appendChild(bar);
 
   function placeOpenButton() {
     var headEl = document.querySelector('#preview-deck .deck-head');
     if (headEl && openBtn.parentNode !== headEl) headEl.appendChild(openBtn);
   }
 
-  function openPanel() {
+  function openRadar() {
     placeOpenButton();
-    panel.hidden = false;
-    document.body.classList.add('oasis-radar-open');
-    closeBtn.focus();
+    open = true;
+    bar.hidden = false;
+    document.body.classList.add('oasis-radar-on');
+    showMap();
+    showBasins();
+    var map = mainMap();
+    if (map && map.invalidateSize) {
+      var fitIsrael = function () {
+        map.invalidateSize();
+        map.fitBounds([[29.45, 34.15], [33.40, 35.95]], {padding: [12, 12], animate: false});
+      };
+      fitIsrael();
+      requestAnimationFrame(function () {
+        fitIsrael();
+        requestAnimationFrame(fitIsrael);
+      });
+      setTimeout(fitIsrael, 320);
+    }
     loadFeed();
   }
 
-  function closePanel() {
+  function closeRadar() {
     stopPlay();
-    panel.hidden = true;
-    document.body.classList.remove('oasis-radar-open');
+    open = false;
+    clearRadar();
+    bar.hidden = true;
+    document.body.classList.remove('oasis-radar-on');
+    restoreBasins();
     openBtn.focus();
   }
 
-  openBtn.addEventListener('click', openPanel);
-  closeBtn.addEventListener('click', closePanel);
-  panel.addEventListener('click', function (ev) {
-    if (ev.target === panel) closePanel();
-  });
+  openBtn.addEventListener('click', openRadar);
+  closeBtn.addEventListener('click', closeRadar);
   document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && !panel.hidden) closePanel();
+    if (ev.key === 'Escape' && open) closeRadar();
   });
   playBtn.addEventListener('click', function () {
     if (!frames.length) return;
@@ -245,6 +325,16 @@
   scrub.addEventListener('input', function () {
     stopPlay();
     showFrame(Number(scrub.value) || 0);
+  });
+  toggleBtn.addEventListener('click', function () {
+    radarOn = !radarOn;
+    toggleBtn.textContent = radarOn ? 'הסתר מכ״ם' : 'הצג מכ״ם';
+    toggleBtn.setAttribute('aria-pressed', radarOn ? 'true' : 'false');
+    paintRadar();
+  });
+  opacityInput.addEventListener('input', function () {
+    opacity = Math.max(0.2, Math.min(0.9, Number(opacityInput.value) / 100));
+    if (overlay) overlay.setOpacity(radarOn ? opacity : 0);
   });
 
   placeOpenButton();
