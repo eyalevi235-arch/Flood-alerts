@@ -87,3 +87,15 @@ html[data-theme="oasis"][data-layout="deck"] body.oasis-radar-on #map{
   left:calc(42vw - 108px); right:auto; bottom:304px;
  }
 }
+
+/* Radar toggle inside the map tab: a soft pill at the top centre of the map, clear of the corner controls. */
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-map[hidden]{display:none}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-map{
+ position:absolute; z-index:1000; top:20px; left:50%; transform:translateX(-50%);
+ height:34px; padding:0 16px; border:0; border-radius:999px;
+ background:#fffdf8; color:#4d7354; font:inherit; font-size:14px; line-height:34px; white-space:nowrap;
+ box-shadow:0 4px 12px #24302420; cursor:pointer;
+}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-map.is-on{background:#4d7354; color:#fffdf8}
+html[data-theme="oasis"][data-layout="deck"] .oasis-radar-map:focus-visible{outline:2px solid #4d7354; outline-offset:2px}
+html[data-theme="oasis"][data-layout="deck"] #p-map:not(.on) .oasis-radar-map{display:none}

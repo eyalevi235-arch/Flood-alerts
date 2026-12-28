@@ -179,6 +179,17 @@
   openBtn.textContent = 'מכ״ם גשם';
   openBtn.hidden = true;
 
+  // Same toggle inside the map tab. Shown only when the feed is fresh, like the cards button.
+  var mapBtn = document.createElement('button');
+  mapBtn.type = 'button';
+  mapBtn.id = 'oasis-radar-map';
+  mapBtn.className = 'oasis-radar-map';
+  mapBtn.textContent = 'מכ״ם גשם';
+  mapBtn.setAttribute('aria-pressed', 'false');
+  mapBtn.setAttribute('aria-controls', 'oasis-radar');
+  mapBtn.hidden = true;
+  var lastTrigger = null;
+
   var bar = document.createElement('section');
   bar.id = 'oasis-radar';
   bar.hidden = true;
@@ -273,6 +284,16 @@
   function placeOpenButton() {
     var headEl = document.querySelector('#preview-deck .deck-head');
     if (headEl && openBtn.parentNode !== headEl) headEl.appendChild(openBtn);
+    var mapPage = document.getElementById('p-map');
+    if (mapPage && mapBtn.parentNode !== mapPage) {
+      mapPage.appendChild(mapBtn);
+      if (window.L && L.DomEvent) L.DomEvent.disableClickPropagation(mapBtn);
+    }
+  }
+  function syncButtons() {
+    mapBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    mapBtn.classList.toggle('is-on', open);
+    openBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
   }
 
   function probeFeed() {
@@ -282,9 +303,11 @@
     }).then(function (data) {
       if (!validManifest(data)) throw new Error('stale');
       openBtn.hidden = false;
+      mapBtn.hidden = false;
       placeOpenButton();
     }).catch(function () {
       openBtn.hidden = true;
+      mapBtn.hidden = true;
       if (open) closeRadar();
     });
   }
@@ -294,6 +317,7 @@
     open = true;
     bar.hidden = false;
     document.body.classList.add('oasis-radar-on');
+    syncButtons();
     showMap();
     showBasins();
     var map = mainMap();
@@ -319,10 +343,17 @@
     bar.hidden = true;
     document.body.classList.remove('oasis-radar-on');
     restoreBasins();
-    openBtn.focus();
+    syncButtons();
+    var back = lastTrigger && !lastTrigger.hidden && lastTrigger.offsetParent ? lastTrigger : (mapBtn.offsetParent ? mapBtn : openBtn);
+    if (back && back.focus) back.focus();
   }
 
-  openBtn.addEventListener('click', openRadar);
+  openBtn.addEventListener('click', function () { lastTrigger = openBtn; openRadar(); });
+  mapBtn.addEventListener('click', function () {
+    lastTrigger = mapBtn;
+    if (open) closeRadar();
+    else openRadar();
+  });
   closeBtn.addEventListener('click', closeRadar);
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Escape' && open) closeRadar();
