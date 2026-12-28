@@ -63,8 +63,6 @@
   [
     ['deck', 'כרטיסים'],
     ['map', 'מפה'],
-    ['points', 'נקודות'],
-    ['alerts', 'התראות'],
     ['more', 'עוד']
   ].forEach(function (item) {
     var b = document.createElement('button');
@@ -255,7 +253,7 @@
         kind: 'outro',
         kicker: 'המשך',
         name: deckStreamsLoaded ? 'אין כרגע נחלים מעל 40%' : 'שאר האתר',
-        body: 'אפשר לעבור לנקודות, להתראות, לדיווח ולהגדרות.'
+        body: 'אפשר לעבור למפה, לדיווח ולהגדרות.'
       });
       return out;
     }
@@ -264,7 +262,7 @@
       kind: 'outro',
       kicker: 'המשך',
       name: 'שאר האתר',
-      body: 'אפשר לעבור לנקודות, להתראות, לדיווח ולהגדרות.'
+      body: 'אפשר לעבור למפה, לדיווח ולהגדרות.'
     });
     return out;
   }
@@ -370,7 +368,7 @@
     mapBtn.addEventListener('click', function () { openMap(card); });
     actions.appendChild(mapBtn);
     if (card.kind === 'outro') {
-      [['points', 'נקודות'], ['alerts', 'התראות'], ['report', 'דיווח'], ['set', 'הגדרות']].forEach(function (item) {
+      [['report', 'דיווח'], ['set', 'הגדרות']].forEach(function (item) {
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'deck-side';
@@ -439,7 +437,7 @@
     prev.disabled = index <= 0;
     next.disabled = index >= slides.length - 1;
     var page = syncPager.page || (location.hash || '').slice(1) || 'map';
-    var current = !root.hidden ? 'deck' : (page === 'points' || page === 'alerts' || page === 'map' ? page : 'more');
+    var current = !root.hidden ? 'deck' : (page === 'map' ? page : 'more');
     dock.querySelectorAll('button').forEach(function (b) {
       var on = b.dataset.deck === current;
       b.classList.toggle('on', on);
@@ -495,6 +493,18 @@
     }
     syncPager();
   }
+  // The points and alerts pages are removed from the oasis design.
+  function removedPage(h) { return h === 'points' || h === 'alerts'; }
+  function redirectRemoved() {
+    if (!removedPage((location.hash || '').slice(1))) return false;
+    syncPager.page = 'map';
+    if (typeof show === 'function') show('map');
+    else location.hash = 'map';
+    setOpen(false);
+    syncPager();
+    return true;
+  }
+
   function goPage(page) {
     setOpen(false);
     if (typeof show === 'function') show(page);
@@ -592,6 +602,13 @@
   }
 
   var hash = (location.hash || '').slice(1);
+  if (removedPage(hash)) {
+    syncPager.page = 'map';
+    if (typeof show === 'function') show('map');
+    else location.hash = 'map';
+    hash = 'map';
+  }
+  window.addEventListener('hashchange', redirectRemoved);
   setOpen(!hash || hash === 'map');
   paint(true);
   placeChrome();
