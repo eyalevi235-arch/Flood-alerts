@@ -320,6 +320,11 @@
     var wrap = document.createElement('div');
     wrap.className = 'deck-sketch-wrap';
     wrap.appendChild(svg);
+    if (region) {
+      var cap = document.createElement('p');
+      cap.textContent = region;
+      wrap.appendChild(cap);
+    }
     return wrap;
   }
 
@@ -328,6 +333,11 @@
     el.className = 'deck-card deck-' + card.kind + (card.south ? ' is-south' : '');
     el.dataset.index = String(i);
     el.setAttribute('aria-roledescription', 'כרטיס');
+
+    var bar = document.createElement('div');
+    bar.className = 'deck-riskbar';
+    bar.style.background = card.prob ? riskColor(card.prob) : 'var(--preview-line)';
+    el.appendChild(bar);
 
     var body = document.createElement('div');
     body.className = 'deck-card-body';

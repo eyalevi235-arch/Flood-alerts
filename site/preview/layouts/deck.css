@@ -21,20 +21,24 @@ html[data-layout="deck"] .deck-radar{
 }
 html[data-layout="deck"] .deck-stage{flex:1 1 auto; min-height:0; overflow:hidden; clip-path:inset(0); padding:4px 0 0}
  html[data-layout="deck"] .deck-track{
- display:flex; flex-direction:row; gap:12px;
+ display:flex; flex-direction:row; align-items:center; gap:12px;
  height:100%; padding:0 11vw;
  direction:rtl;
  touch-action:pan-y;
  will-change:transform;
 }
 html[data-layout="deck"] .deck-card{
- flex:0 0 78vw; height:100%;
- display:grid; grid-template-columns:92px 1fr; gap:0;
+ flex:0 0 78vw; height:auto; max-height:100%; align-self:center;
+ display:grid; grid-template-columns:108px 1fr; grid-template-rows:8px auto; gap:0;
  overflow:hidden;
  background:var(--preview-panel); color:var(--preview-ink);
  border:1px solid var(--preview-line);
  box-shadow:0 12px 28px #00000016;
 }
+html[data-layout="deck"] .deck-riskbar{grid-column:1 / -1; height:8px}
+html[data-layout="deck"] .deck-sketch-wrap,
+html[data-layout="deck"] .deck-card-body,
+html[data-layout="deck"] .deck-stream-mark{grid-row:2}
 html[data-layout="deck"] .deck-card-body{
  min-width:0; overflow:auto; padding:14px 14px 12px;
  display:flex; flex-direction:column;
@@ -55,9 +59,9 @@ html[data-layout="deck"] .deck-safety{
 }
 html[data-layout="deck"] .deck-sketch-wrap{
  background:#e7efe8; border-inline-end:1px solid var(--preview-line);
- display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 4px;
+ display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px 6px;
 }
-html[data-layout="deck"] .deck-sketch{width:72px; height:108px}
+html[data-layout="deck"] .deck-sketch{width:88px; height:132px}
 html[data-layout="deck"] .deck-sketch-land{fill:#d5c3a1; stroke:#8a7354; stroke-width:1.5}
 html[data-layout="deck"] .deck-sketch-dot{fill:#0b4f6c; stroke:#fff; stroke-width:2}
 html[data-layout="deck"] .deck-sketch-wrap p{
@@ -66,7 +70,7 @@ html[data-layout="deck"] .deck-sketch-wrap p{
 html[data-layout="deck"] .deck-stream-mark{width:10px}
 html[data-layout="deck"] .deck-card.deck-stream{grid-template-columns:10px 1fr}
 html[data-layout="deck"] .deck-card.deck-outro{grid-template-columns:1fr}
-html[data-layout="deck"] .deck-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:8px}
+html[data-layout="deck"] .deck-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:4px}
 html[data-layout="deck"] .deck-actions button{
  min-height:42px; padding:8px 12px; font:inherit; font-weight:700; cursor:pointer;
  border:1px solid var(--preview-line); background:transparent; color:var(--preview-ink);
@@ -127,10 +131,15 @@ html[data-theme="limestone"][data-layout="deck"] .deck-step{border-radius:999px}
  html[data-layout="deck"] body.deck-open main{margin-right:58%}
  html[data-layout="deck"] body.deck-open #p-map{display:block}
  html[data-layout="deck"] .deck-track{padding:0 18px}
- html[data-layout="deck"] .deck-card{flex-basis:calc(100% - 36px); width:calc(100% - 36px); grid-template-columns:120px 1fr}
+ html[data-layout="deck"] .deck-card{flex-basis:calc(100% - 36px); width:calc(100% - 36px); height:auto; grid-template-columns:168px 1fr}
  html[data-layout="deck"] .deck-card:not(.is-active){visibility:hidden}
- html[data-layout="deck"] .deck-card h3{font-size:1.55rem}
- html[data-layout="deck"] .deck-sketch{width:92px; height:140px}
+ html[data-layout="deck"] .deck-card h3{font-size:1.7rem}
+ html[data-layout="deck"] .deck-prob strong{font-size:2.8rem}
+ html[data-layout="deck"] .deck-card-body{padding:18px 20px 16px}
+ html[data-layout="deck"] .deck-sketch{width:128px; height:188px}
+ html[data-layout="deck"] .deck-when,
+ html[data-layout="deck"] .deck-meta,
+ html[data-layout="deck"] .deck-access{font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){
  html[data-layout="deck"] .deck-track{transition:none !important}
