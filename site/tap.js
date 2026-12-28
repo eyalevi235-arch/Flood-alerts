@@ -986,20 +986,21 @@ function anyHot(r) {
   for (var i = 0; i < r.p.length; i++) { var v = Number(r.p[i]); if (isFinite(v) && v >= HOT_THR) return true; }
   return false;
 }
-function hotGroups(data) {
+function hotGroups(data, thr, withRegion) {
+  if (thr == null) thr = HOT_THR;
   var groups = {}, out = [];
   linesForSnap(data).forEach(function (line) {
     var north = line.region === 'north';
     var r = north ? data.northRisk : data.risk;
     if (!r || !r.p || line.id < 0 || line.id >= r.p.length) return;
     var p = Number(r.p[line.id]);
-    if (!isFinite(p) || p < HOT_THR) return;
+    if (!isFinite(p) || p < thr) return;
     var titled = segmentTitle(line, data);
     var label = titled ? titled.title : unnamedLabel(line, data.nahal || {}, data);
     var key = titled ? 'n:' + label : 'u:' + (line.region || 'desert') + ':' + line.basin + ':' + label;
     var g = groups[key];
-    if (!g) { g = groups[key] = {label: label, p: p, s: 90, w: 180, n: -90, e: -180}; out.push(g); }
-    if (p > g.p) g.p = p;
+    if (!g) { g = groups[key] = {label: label, p: p, s: 90, w: 180, n: -90, e: -180}; if (withRegion) g.region = north ? 'north' : 'desert'; out.push(g); }
+    if (p > g.p) { g.p = p; if (withRegion) g.region = north ? 'north' : 'desert'; }
     line.coords.forEach(function (c) {
       if (c[1] < g.s) g.s = c[1]; if (c[1] > g.n) g.n = c[1];
       if (c[0] < g.w) g.w = c[0]; if (c[0] > g.e) g.e = c[0];
@@ -1008,6 +1009,27 @@ function hotGroups(data) {
   out.sort(function (a, b) { return b.p - a.p; });
   return out;
 }
+// Deck cards only: streams whose displayed probability (rounded %) is strictly above 40%.
+// Same grouping as the 70% panel, but the panel itself and HOT_THR stay unchanged.
+var DECK_STREAM_THR = 0.4;
+function deckStreamsAbove40() {
+  function anyAbove(r) {
+    if (!r || !r.p) return false;
+    for (var i = 0; i < r.p.length; i++) { var v = Number(r.p[i]); if (isFinite(v) && v > DECK_STREAM_THR) return true; }
+    return false;
+  }
+  return hotRiskOnly().then(function (rr) {
+    if (!anyAbove(rr[0]) && !anyAbove(rr[1])) return [];
+    return loadTapData().then(function (data) {
+      return hotGroups(data, DECK_STREAM_THR + 1e-9, true).filter(function (g) {
+        return Math.round(g.p * 100) > 40;
+      }).map(function (g) {
+        return {label: g.label, p: g.p, pct: Math.round(g.p * 100), region: g.region || 'desert', bounds: [[g.s, g.w], [g.n, g.e]]};
+      });
+    });
+  });
+}
+window.deckStreamsAbove40 = deckStreamsAbove40;
 function renderHot() {
   var box = document.getElementById('hot-list');
   if (!box || typeof map === 'undefined' || !map) return;

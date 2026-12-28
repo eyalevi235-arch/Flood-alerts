@@ -199,60 +199,66 @@
     };
   }
 
+  // Deck cards show streams only (no viewpoint or ETA/flow cards), and only streams
+  // whose displayed current probability is strictly above 40%.
+  var MIN_PROB = 40;
+  var MAX_CARDS = 20;
+  var deckStreams = [];
+  var deckStreamsKey = '';
+  var deckStreamsGen = 0;
+  var deckStreamsLoaded = false;
+
+  function loadDeckStreams() {
+    if (typeof window.deckStreamsAbove40 !== 'function') return;
+    var gen = ++deckStreamsGen;
+    window.deckStreamsAbove40().then(function (list) {
+      if (gen !== deckStreamsGen) return;
+      var key = JSON.stringify(list || []);
+      deckStreamsLoaded = true;
+      if (key === deckStreamsKey) return;
+      deckStreamsKey = key;
+      deckStreams = Array.isArray(list) ? list : [];
+      paint(false);
+    }).catch(function () {
+      if (gen !== deckStreamsGen) return;
+      deckStreamsLoaded = true;
+      if (!deckStreams.length) return;
+      deckStreams = [];
+      deckStreamsKey = '';
+      paint(false);
+    });
+  }
+
+  function streamRegionLabel(region) {
+    return region === 'north' ? 'צפון ומרכז' : 'דרום ומדבר יהודה';
+  }
+
   function buildCards() {
-    var points = readViewpoints();
-    var hot = readHot();
-    var eta = readEta();
-    var south = points.filter(function (p) { return p.south; }).sort(function (a, b) { return b.probN - a.probN; });
-    var used = {};
-    var out = [];
-
-    eta.forEach(function (row) {
-      var point = findPoint(points, row.name);
-      if (!point || !point.south) return;
-      used[point.name] = 1;
-      var card = pointCard(point, 'זרימה והגעה');
-      card.arrival = row.when || point.arrival;
-      card.node = row.node;
-      out.push(card);
-    });
-
-    south.forEach(function (point) {
-      if (used[point.name] || out.length >= 7) return;
-      used[point.name] = 1;
-      out.push(pointCard(point));
-    });
-
-    eta.forEach(function (row) {
-      var point = findPoint(points, row.name);
-      if (point && used[point.name]) return;
-      if (point) used[point.name] = 1;
-      out.push({
-        kind: 'eta',
-        kicker: point && point.region ? point.region : 'זרימה והגעה',
-        name: row.name,
-        region: point ? point.region : '',
-        nahal: point ? point.nahal : '',
-        meta: point ? point.meta : '',
-        prob: point ? point.prob : '',
-        arrival: row.when || (point && point.arrival) || '',
-        access: point ? point.access : '',
-        safety: point ? point.safety : '',
-        ll: point ? point.ll : null,
-        node: row.node,
-        south: point ? point.south : false
-      });
-    });
-
-    hot.slice(0, 4).forEach(function (row) {
-      out.push({
+    var byProb = function (a, b) { return b.pct - a.pct; };
+    var rows = deckStreams.filter(function (g) { return g && isFinite(g.pct) && g.pct > MIN_PROB; });
+    var south = rows.filter(function (g) { return g.region !== 'north'; }).sort(byProb);
+    var north = rows.filter(function (g) { return g.region === 'north'; }).sort(byProb);
+    var out = south.concat(north).slice(0, MAX_CARDS).map(function (g) {
+      var label = streamRegionLabel(g.region);
+      return {
         kind: 'stream',
-        kicker: 'צפון ומרכז',
-        name: row.name,
-        prob: row.prob,
-        node: row.node
-      });
+        kicker: label,
+        name: g.label,
+        prob: g.pct + '%',
+        bounds: g.bounds,
+        south: g.region !== 'north'
+      };
     });
+
+    if (!out.length) {
+      out.push({
+        kind: 'outro',
+        kicker: 'המשך',
+        name: deckStreamsLoaded ? 'אין כרגע נחלים מעל 40%' : 'שאר האתר',
+        body: 'אפשר לעבור לנקודות, להתראות, לדיווח ולהגדרות.'
+      });
+      return out;
+    }
 
     out.push({
       kind: 'outro',
@@ -264,10 +270,8 @@
   }
 
   function paintOverview() {
-    var points = readViewpoints();
     var hot = readHot();
     var eta = readEta();
-    var south = points.filter(function (p) { return p.south; }).sort(function (a, b) { return b.probN - a.probN; });
     var hotMuted = textOf(document.querySelector('#hot-list .muted'));
     var etaMuted = textOf(document.querySelector('#eta-list .muted'));
     while (overview.firstChild) overview.removeChild(overview.firstChild);
@@ -279,7 +283,6 @@
     if (eta.length === 1) bits.push('נקודה אחת עם זרימה או הגעה קרובה');
     else if (eta.length) bits.push(eta.length + ' נקודות עם זרימה או הגעה קרובה');
     else if (etaMuted) bits.push(etaMuted);
-    if (south[0]) bits.push(south[0].name + ' · ' + (south[0].prob || ''));
     bits.forEach(function (line) { addLine(overview, 'deck-overview-line', line); });
   }
   function addLine(parent, cls, text) {
@@ -378,7 +381,7 @@
     }
     body.appendChild(actions);
 
-    if (card.ll || card.region) el.appendChild(sketch(card.ll, card.region));
+    if (card.kind !== 'stream' && (card.ll || card.region)) el.appendChild(sketch(card.ll, card.region));
     else if (card.kind === 'stream') {
       var mark = document.createElement('div');
       mark.className = 'deck-stream-mark';
@@ -400,6 +403,10 @@
     setTimeout(function () {
       var map = window.__floodPreviewMap;
       if (map && map.invalidateSize) map.invalidateSize();
+      if (card && card.bounds && map && map.fitBounds) {
+        map.fitBounds(card.bounds, {maxZoom: 14, padding: [30, 30], animate: false});
+        return;
+      }
       if (card && card.node) {
         card.node.click();
         return;
@@ -448,9 +455,11 @@
     syncPager();
     if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches && !document.body.classList.contains('oasis-radar-on')) {
       var card = cards[index];
-      if (card && (card.node || card.ll)) {
+      if (card && (card.node || card.ll || card.bounds)) {
         setTimeout(function () {
-          if (card.node) card.node.click();
+          var m = window.__floodPreviewMap;
+          if (card.bounds && m && m.fitBounds) m.fitBounds(card.bounds, {maxZoom: 14, padding: [30, 30], animate: false});
+          else if (card.node) card.node.click();
           else focusLatLng(card.ll);
         }, 40);
       }
@@ -587,11 +596,16 @@
   paint(true);
   placeChrome();
   var obs = new MutationObserver(function () { if (!root.hidden) paint(false); });
+  // The 70% stream list is rebuilt whenever the forecast data or the north/perennial toggles change; follow it.
+  var hotObs = new MutationObserver(function () { loadDeckStreams(); });
+  var hotList = document.getElementById('hot-list');
+  if (hotList) hotObs.observe(hotList, {childList: true, subtree: true, characterData: true});
   ['plist', 'eta-list', 'hot-list', 'hdr', 'radar-off-banner'].forEach(function (id) {
     var n = document.getElementById(id);
     if (n) obs.observe(n, {childList: true, subtree: true, characterData: true, attributes: true});
   });
   window.addEventListener('resize', function () { placeChrome(); goTo(index, false); });
-  setTimeout(function () { paint(true); placeChrome(); }, 900);
+  loadDeckStreams();
+  setTimeout(function () { loadDeckStreams(); paint(true); placeChrome(); }, 900);
   setTimeout(function () { paint(true); placeChrome(); }, 2500);
 })();
